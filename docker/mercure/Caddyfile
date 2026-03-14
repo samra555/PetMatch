@@ -1,0 +1,17 @@
+{
+    auto_https off
+    admin off
+}
+
+:80 {
+    route {
+        mercure {
+            publisher_jwt {env.MERCURE_PUBLISHER_JWT_KEY} {env.MERCURE_PUBLISHER_JWT_ALG}
+            subscriber_jwt {env.MERCURE_SUBSCRIBER_JWT_KEY} {env.MERCURE_SUBSCRIBER_JWT_ALG}
+            anonymous
+            subscriptions
+        }
+        respond 404
+    }
+}
+

@@ -1,0 +1,7 @@
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+        types:
+            uuid: App\Shared\Infrastructure\Persistence\DbalType\UuidType
+            geo_point: App\Shared\Infrastructure\Persistence\DbalType\GeoPointType
+

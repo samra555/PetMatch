@@ -1,0 +1,31 @@
+# Backend
+backend/vendor/
+backend/var/cache/
+backend/var/log/
+backend/.env.local
+backend/.env.*.local
+
+# Web
+web/node_modules/
+web/.next/
+web/.env.local
+
+# Mobile
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+
+# Docker
+docker/postgres/data/
+docker/redis/data/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+

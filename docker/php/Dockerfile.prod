@@ -1,0 +1,19 @@
+FROM php:8.3-fpm-alpine AS builder
+
+RUN apk add --no-cache postgresql-dev libzip-dev oniguruma-dev \
+    && docker-php-ext-install pdo pdo_pgsql zip opcache
+
+RUN pecl install redis && docker-php-ext-enable redis
+
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+COPY ../../backend/composer.json ../../backend/composer.lock ./
+RUN composer install --no-dev --optimize-autoloader
+
+FROM php:8.3-fpm-alpine
+RUN apk add --no-cache postgresql-dev && docker-php-ext-install pdo pdo_pgsql opcache
+COPY --from=builder /var/www/html/vendor /var/www/html/vendor
+COPY ../../backend /var/www/html
+COPY php.ini /usr/local/etc/php/conf.d/custom.ini
+

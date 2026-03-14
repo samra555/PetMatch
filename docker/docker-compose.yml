@@ -1,0 +1,81 @@
+services:
+  php:
+    build:
+      context: ./php
+      dockerfile: Dockerfile
+    volumes:
+      - ../backend:/var/www/html
+    depends_on:
+      - postgres
+      - redis
+      - rabbitmq
+    environment:
+      APP_ENV: dev
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ../backend/public:/var/www/html/public
+      - ./nginx/conf.d:/etc/nginx/conf.d
+    depends_on:
+      - php
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: petmatch
+      POSTGRES_USER: petmatch
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis/redis.conf:/etc/redis/redis.conf
+
+  elasticsearch:
+    image: elasticsearch:8.12.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+    volumes:
+      - ./elasticsearch/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf
+
+  mercure:
+    image: dunglas/mercure
+    ports:
+      - "3000:80"
+    volumes:
+      - ./mercure/Caddyfile:/etc/caddy/Caddyfile
+
+  web:
+    build:
+      context: ./node
+      dockerfile: Dockerfile
+    volumes:
+      - ../web:/app
+    ports:
+      - "3001:3000"
+    command: npm run dev
+
+volumes:
+  postgres_data:
+

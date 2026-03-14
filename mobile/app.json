@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "PetMatch",
+    "slug": "petmatch",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "petmatch",
+    "userInterfaceStyle": "automatic",
+    "splash": { "resizeMode": "contain", "backgroundColor": "#F97316" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.petmatch.app" },
+    "android": { "adaptiveIcon": { "backgroundColor": "#F97316" }, "package": "com.petmatch.app" },
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true }
+  }
+}
+

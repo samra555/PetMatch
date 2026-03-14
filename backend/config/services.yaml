@@ -1,0 +1,22 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+            - '../src/**/{Entity,ValueObject,DTO}/'
+            - '../src/**/*Interface.php'
+
+    App\Shared\Application\Bus\CommandBusInterface:
+        alias: App\Shared\Infrastructure\Bus\MessengerCommandBus
+
+    App\Shared\Application\Bus\QueryBusInterface:
+        alias: App\Shared\Infrastructure\Bus\MessengerQueryBus
+
+    App\Shared\Application\Bus\EventBusInterface:
+        alias: App\Shared\Infrastructure\Bus\MessengerEventBus
+
