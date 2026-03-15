@@ -11,6 +11,7 @@ services:
             - '../src/**/{Entity,ValueObject,DTO}/'
             - '../src/**/*Interface.php'
 
+    # ── Bus ──────────────────────────────────────────────────
     App\Shared\Application\Bus\CommandBusInterface:
         alias: App\Shared\Infrastructure\Bus\MessengerCommandBus
 
@@ -19,4 +20,58 @@ services:
 
     App\Shared\Application\Bus\EventBusInterface:
         alias: App\Shared\Infrastructure\Bus\MessengerEventBus
+
+    # ── Repositories ─────────────────────────────────────────
+    App\User\Domain\Repository\UserRepositoryInterface:
+        alias: App\User\Infrastructure\Repository\DbalUserRepository
+
+    App\Auth\Domain\Repository\RefreshTokenRepositoryInterface:
+        alias: App\Auth\Infrastructure\Repository\DbalRefreshTokenRepository
+
+    App\Pet\Domain\Repository\PetRepositoryInterface:
+        alias: App\Pet\Infrastructure\Repository\DbalPetRepository
+
+    App\Pet\Domain\Repository\PetPhotoRepositoryInterface:
+        alias: App\Pet\Infrastructure\Repository\DbalPetPhotoRepository
+
+    App\Matching\Domain\Repository\MatchRepositoryInterface:
+        alias: App\Matching\Infrastructure\Repository\DbalMatchRepository
+
+    App\Matching\Domain\Repository\SwipeRepositoryInterface:
+        alias: App\Matching\Infrastructure\Repository\DbalSwipeRepository
+
+    App\Chat\Domain\Repository\ConversationRepositoryInterface:
+        alias: App\Chat\Infrastructure\Repository\DbalConversationRepository
+
+    App\Chat\Domain\Repository\MessageRepositoryInterface:
+        alias: App\Chat\Infrastructure\Repository\DbalMessageRepository
+
+    App\Notification\Domain\Repository\NotificationRepositoryInterface:
+        alias: App\Notification\Infrastructure\Repository\DbalNotificationRepository
+
+    App\Moderation\Domain\Repository\ReportRepositoryInterface:
+        alias: App\Moderation\Infrastructure\Repository\DbalReportRepository
+
+    App\Search\Domain\Repository\SearchRepositoryInterface:
+        alias: App\Search\Infrastructure\Repository\DbalSearchRepository
+
+    # ── Domain Services ───────────────────────────────────────
+    App\Auth\Domain\Service\PasswordHasherInterface:
+        alias: App\Auth\Infrastructure\Security\BcryptPasswordHasher
+
+    App\Shared\Infrastructure\Database\Hydrator\HydratorInterface:
+        alias: App\Shared\Infrastructure\Database\Hydrator\ReflectionHydrator
+
+    # JwtTokenManager требует содержимое файлов ключей, а не пути
+    App\Auth\Infrastructure\Security\JwtTokenManager:
+        arguments:
+            $privateKey: '%env(file:resolve:JWT_SECRET_KEY)%'
+            $publicKey:  '%env(file:resolve:JWT_PUBLIC_KEY)%'
+            $ttl: 3600
+
+    # S3 Storage
+    App\Pet\Infrastructure\Storage\S3PhotoStorage:
+        arguments:
+            $bucket: '%env(S3_BUCKET)%'
+            $region: '%env(S3_REGION)%'
 

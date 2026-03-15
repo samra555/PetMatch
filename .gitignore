@@ -4,6 +4,7 @@ backend/var/cache/
 backend/var/log/
 backend/.env.local
 backend/.env.*.local
+backend/config/jwt/
 
 # Web
 web/node_modules/

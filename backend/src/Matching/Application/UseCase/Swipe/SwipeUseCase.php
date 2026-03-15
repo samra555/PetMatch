@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Matching\Application\UseCase\Swipe;
 
-use App\Matching\Domain\Entity\Match;
+use App\Matching\Domain\Entity\PetMatch;
 use App\Matching\Domain\Entity\Swipe;
 use App\Matching\Domain\Event\PetsMatchedEvent;
 use App\Matching\Domain\Repository\MatchRepositoryInterface;
@@ -28,7 +28,7 @@ final class SwipeUseCase
         if ($request->liked) {
             $isMatch = $this->swipeRepository->findMutualLike($request->swiperId, $request->targetPetId);
             if ($isMatch) {
-                $match = Match::create($request->swiperId, $request->targetPetId);
+                $match = PetMatch::create($request->swiperId, $request->targetPetId);
                 $this->matchRepository->save($match);
                 $this->eventBus->publish(new PetsMatchedEvent($match->getId(), $match->getPetId1(), $match->getPetId2()));
             }

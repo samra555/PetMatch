@@ -11,6 +11,11 @@ services:
       - rabbitmq
     environment:
       APP_ENV: dev
+    # Фикс прав на var/ при старте (нужно для Windows-хоста)
+    entrypoint: >
+      sh -c "mkdir -p /var/www/html/var/cache /var/www/html/var/log &&
+             chmod -R 777 /var/www/html/var &&
+             docker-php-entrypoint php-fpm"
 
   nginx:
     image: nginx:alpine
@@ -23,7 +28,7 @@ services:
       - php
 
   postgres:
-    image: postgres:16
+    image: postgis/postgis:16-3.4
     environment:
       POSTGRES_DB: petmatch
       POSTGRES_USER: petmatch
@@ -66,16 +71,23 @@ services:
     volumes:
       - ./mercure/Caddyfile:/etc/caddy/Caddyfile
 
+  # Dev-сервер Next.js — hot reload, не продакшн-сборка
   web:
-    build:
-      context: ./node
-      dockerfile: Dockerfile
+    image: node:20-alpine
+    working_dir: /app
     volumes:
       - ../web:/app
+      - web_node_modules:/app/node_modules
     ports:
       - "3001:3000"
-    command: npm run dev
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost
+    # при первом запуске ставит зависимости, потом стартует dev-сервер
+    command: sh -c "npm ci && npm run dev"
+    depends_on:
+      - nginx
 
 volumes:
   postgres_data:
-
+  web_node_modules:
