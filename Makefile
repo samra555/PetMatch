@@ -1,4 +1,4 @@
-.PHONY: up down build migrate test lint hooks
+.PHONY: up down build migrate test lint hooks setup jwt
 
 up:
 	docker compose -f docker/docker-compose.yml up -d
@@ -8,6 +8,25 @@ down:
 
 build:
 	docker compose -f docker/docker-compose.yml build
+
+# Генерация JWT-ключей (нужно один раз после клона)
+jwt:
+	docker compose -f docker/docker-compose.yml exec php sh -c " \
+		mkdir -p config/jwt && \
+		openssl genpkey -algorithm RSA -out config/jwt/private.pem -pkeyopt rsa_keygen_bits:2048 && \
+		openssl rsa -pubout -in config/jwt/private.pem -out config/jwt/public.pem && \
+		echo '✓ JWT-ключи созданы'"
+
+# Первоначальная настройка после клона
+setup: build up
+	docker compose -f docker/docker-compose.yml exec php composer install
+	$(MAKE) jwt
+	$(MAKE) migrate
+	@echo ""
+	@echo "✓ Готово! Открывай:"
+	@echo "  API:      http://localhost"
+	@echo "  Web:      http://localhost:3001"
+	@echo "  RabbitMQ: http://localhost:15672"
 
 migrate:
 	docker compose -f docker/docker-compose.yml exec php bin/console doctrine:migrations:migrate --no-interaction
@@ -28,4 +47,3 @@ web-dev:
 
 mobile-dev:
 	cd mobile && npx expo start
-

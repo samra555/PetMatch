@@ -7,7 +7,7 @@ namespace App\Matching\Domain\Entity;
 use App\Shared\Domain\ValueObject\Uuid;
 use DateTimeImmutable;
 
-final class Match
+final class PetMatch
 {
     private function __construct(
         private readonly Uuid $id,

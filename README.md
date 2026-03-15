@@ -13,37 +13,54 @@
 
 ## Быстрый старт
 
+### Mac / Linux
 ```bash
 # 1. Клонировать репозиторий
 git clone git@gitlab.com:your-namespace/petmatch.git
 cd petmatch
 
-# 2. Активировать git-хуки (один раз после клона)
+# 2. Активировать git-хуки (один раз)
 make hooks
 
-# 3. Поднять локальное окружение
-make up
-make migrate
-
-# 4. Запустить тесты
-make test
+# 3. Всё одной командой: сборка + зависимости + JWT + миграции
+make setup
 ```
+
+### Windows (PowerShell)
+```powershell
+# 1. Клонировать репозиторий
+git clone git@gitlab.com:your-namespace/petmatch.git
+cd petmatch
+
+# 2. Активировать git-хуки (один раз)
+.\run.ps1 hooks
+
+# 3. Всё одной командой: сборка + зависимости + JWT + миграции
+.\run.ps1 setup
+```
+
+После этого открывай:
+- **API (backend)** → http://localhost
+- **Web (Next.js)** → http://localhost:3001
+- **RabbitMQ UI** → http://localhost:15672 (guest / guest)
 
 ---
 
-## Команды Makefile
+## Команды
+
+> **Mac/Linux** используют `make <команда>`, **Windows** — `.\run.ps1 <команда>`
 
 | Команда | Описание |
 |---|---|
-| `make up` | Поднять все сервисы (Docker) |
-| `make down` | Остановить сервисы |
-| `make build` | Пересобрать образы |
-| `make migrate` | Применить миграции |
-| `make test` | Запустить PHPUnit |
-| `make lint` | PHP-CS-Fixer + PHPStan |
-| `make hooks` | Активировать git-хуки (после клона) |
-| `make web-dev` | Запустить Next.js в dev-режиме |
-| `make mobile-dev` | Запустить Expo |
+| `setup` | 🚀 Первый запуск: сборка + зависимости + JWT + миграции |
+| `up` | Поднять все сервисы (Docker) |
+| `down` | Остановить сервисы |
+| `build` | Пересобрать образы |
+| `migrate` | Применить миграции |
+| `jwt` | Сгенерировать JWT-ключи заново |
+| `test` | Запустить PHPUnit |
+| `lint` | PHP-CS-Fixer + PHPStan |
+| `hooks` | Активировать git-хуки (после клона) |
 
 ---
 
