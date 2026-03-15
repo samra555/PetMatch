@@ -18,6 +18,9 @@ mobile/dist/
 # Docker
 docker/postgres/data/
 docker/redis/data/
+docker/.env
+docker/.env.*
+!docker/.env.*.example
 
 # IDE
 .idea/
