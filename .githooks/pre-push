@@ -1,0 +1,21 @@
+#!/bin/sh
+# Запрещает прямой push в main.
+# Работает локально — серверная защита настраивается в GitLab:
+# Settings → Repository → Protected branches → main → Allowed to push: No one
+
+CURRENT_BRANCH=$(git symbolic-ref HEAD 2>/dev/null | sed 's|refs/heads/||')
+
+if [ "$CURRENT_BRANCH" = "main" ]; then
+  echo ""
+  echo "  ✋ Прямой push в ветку 'main' запрещён."
+  echo ""
+  echo "  Рабочий процесс:"
+  echo "    1. Создай ветку:  git checkout -b <issue-id>-<описание>"
+  echo "    2. Запушь её:     git push -u origin <ветка>"
+  echo "    3. Создай MR → main в GitLab"
+  echo "    4. После мержа нажми кнопку deploy:prod в пайплайне"
+  echo ""
+  exit 1
+fi
+
+exit 0
