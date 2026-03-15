@@ -1,6 +1,6 @@
-# Продакшн-конфигурация Docker Compose
-# Образы берутся из GitLab Container Registry ($CI_REGISTRY_IMAGE).
-# Перед запуском на сервере скопируйте .env.prod → .env
+# Единый Compose-файл для продакшн-сервера.
+# Управляется через docker/.env на сервере.
+# Шаблон: docker/.env.prod.example
 
 services:
   php:

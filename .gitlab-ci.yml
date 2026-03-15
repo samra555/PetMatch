@@ -2,23 +2,21 @@
 #  PetMatch — GitLab CI/CD
 #
 #  Поток веток:
-#    feature/* / fix/*  ──→  lint + test
-#    develop            ──→  lint + test + build(:dev)    + deploy:dev  (авто)
+#    feature/* / fix/*  ──→  lint + test  (при MR в main)
 #    main               ──→  lint + test + build(:latest) + deploy:prod (вручную)
 #
-#  Переменные GitLab (Settings → CI/CD → Variables)
-#  Каждую переменную создаём ДВАЖДЫ — с разным Scope:
-#  ┌──────────────────┬────────────┬─────────────────────────────────┐
-#  │ Переменная       │ Scope      │ Описание                        │
-#  ├──────────────────┼────────────┼─────────────────────────────────┤
-#  │ SSH_PRIVATE_KEY  │ dev / prod │ SSH-ключ сервера                │
-#  │ DEPLOY_HOST      │ dev / prod │ IP / hostname сервера           │
-#  │ DEPLOY_USER      │ dev / prod │ SSH-пользователь (напр. deploy) │
-#  │ APP_SECRET       │ dev / prod │ Symfony APP_SECRET              │
-#  │ POSTGRES_PASSWORD│ dev / prod │ Пароль базы данных              │
-#  │ JWT_PASSPHRASE   │ dev / prod │ Парольная фраза JWT             │
-#  │ NEXT_PUBLIC_API_URL│dev / prod│ URL backend-а для фронта        │
-#  └──────────────────┴────────────┴─────────────────────────────────┘
+#  Переменные GitLab (Settings → CI/CD → Variables):
+#  ┌──────────────────────┬──────────────────────────────────────┐
+#  │ Переменная           │ Описание                             │
+#  ├──────────────────────┼──────────────────────────────────────┤
+#  │ SSH_PRIVATE_KEY      │ SSH-ключ для подключения к серверу   │
+#  │ DEPLOY_HOST          │ IP / hostname продакшн-сервера       │
+#  │ DEPLOY_USER          │ SSH-пользователь (напр. deploy)      │
+#  │ APP_SECRET           │ Symfony APP_SECRET                   │
+#  │ POSTGRES_PASSWORD    │ Пароль базы данных                   │
+#  │ JWT_PASSPHRASE       │ Парольная фраза JWT                  │
+#  │ NEXT_PUBLIC_API_URL  │ URL backend-а для фронта             │
+#  └──────────────────────┴──────────────────────────────────────┘
 # ══════════════════════════════════════════════════════════════
 
 stages:
@@ -55,14 +53,13 @@ default:
 # ПРАВИЛА ЗАПУСКА
 # ══════════════════════════════════════════════════════════════
 
-# Lint/test: MR с нужными изменениями ИЛИ ветки develop/main
+# Lint/test: MR с нужными изменениями ИЛИ пуш в main
 .rules_backend:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - backend/**/*
         - docker/php/**/*
-    - if: '$CI_COMMIT_BRANCH == "develop"'
     - if: '$CI_COMMIT_BRANCH == "main"'
 
 .rules_web:
@@ -71,7 +68,6 @@ default:
       changes:
         - web/**/*
         - docker/node/**/*
-    - if: '$CI_COMMIT_BRANCH == "develop"'
     - if: '$CI_COMMIT_BRANCH == "main"'
 
 .rules_mobile:
@@ -79,13 +75,11 @@ default:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - mobile/**/*
-    - if: '$CI_COMMIT_BRANCH == "develop"'
     - if: '$CI_COMMIT_BRANCH == "main"'
 
-# Сборка Docker — только develop и main
-.rules_build:
+# Сборка и деплой — только main
+.rules_main:
   rules:
-    - if: '$CI_COMMIT_BRANCH == "develop"'
     - if: '$CI_COMMIT_BRANCH == "main"'
 
 # ══════════════════════════════════════════════════════════════
@@ -155,11 +149,9 @@ backend:test:
     - name: redis:7-alpine
       alias: redis
   variables:
-    # PostgreSQL (CI-only, не используется на серверах)
     POSTGRES_DB: petmatch_test
     POSTGRES_USER: petmatch
     POSTGRES_PASSWORD: secret
-    # Symfony
     APP_ENV: test
     APP_SECRET: "ci-test-secret-replace-in-prod"
     DATABASE_URL: "postgresql://petmatch:secret@postgres:5432/petmatch_test?serverVersion=16&charset=utf8"
@@ -174,11 +166,9 @@ backend:test:
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
     - cd backend
     - composer install --no-interaction --prefer-dist --no-progress --quiet
-    # JWT-ключи для тестов (генерируем временные)
     - mkdir -p config/jwt
     - openssl genpkey -algorithm RSA -out config/jwt/private.pem -pkeyopt rsa_keygen_bits:2048 2>/dev/null
     - openssl rsa -pubout -in config/jwt/private.pem -out config/jwt/public.pem 2>/dev/null
-    # Миграции на тестовой БД
     - bin/console doctrine:migrations:migrate --no-interaction --quiet
   script:
     - echo "==> PHPUnit"
@@ -190,15 +180,13 @@ backend:test:
     expire_in: 7 days
 
 # ══════════════════════════════════════════════════════════════
-# BUILD
-#   develop → образ тегируется :dev   + :<sha>
-#   main    → образ тегируется :latest + :<sha>
+# BUILD  (только main, тег :latest)
 # ══════════════════════════════════════════════════════════════
 
 .docker_build:
   stage: build
   image: docker:26
-  extends: .rules_build
+  extends: .rules_main
   services:
     - name: docker:26-dind
       alias: docker
@@ -210,35 +198,32 @@ backend:test:
 build:backend:
   extends: .docker_build
   script:
-    - IMAGE_ENV=$([ "$CI_COMMIT_BRANCH" = "main" ] && echo "latest" || echo "dev")
     - |
       docker build \
         --file docker/php/Dockerfile.prod \
         --tag "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA" \
-        --tag "$CI_REGISTRY_IMAGE/backend:$IMAGE_ENV" \
+        --tag "$CI_REGISTRY_IMAGE/backend:latest" \
         .
     - docker push "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE/backend:$IMAGE_ENV"
+    - docker push "$CI_REGISTRY_IMAGE/backend:latest"
 
 build:web:
   extends: .docker_build
   script:
-    - IMAGE_ENV=$([ "$CI_COMMIT_BRANCH" = "main" ] && echo "latest" || echo "dev")
     - |
       docker build \
         --file docker/node/Dockerfile \
         --tag "$CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHA" \
-        --tag "$CI_REGISTRY_IMAGE/web:$IMAGE_ENV" \
+        --tag "$CI_REGISTRY_IMAGE/web:latest" \
         web/
     - docker push "$CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE/web:$IMAGE_ENV"
+    - docker push "$CI_REGISTRY_IMAGE/web:latest"
 
 # ══════════════════════════════════════════════════════════════
-# DEPLOY
+# DEPLOY  (только main, вручную)
 # ══════════════════════════════════════════════════════════════
 
-# Общий шаблон: настройка SSH
-.deploy_base:
+deploy:prod:
   stage: deploy
   image: alpine:latest
   needs:
@@ -250,37 +235,6 @@ build:web:
     - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
     - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-
-# ── DEV: автоматически при каждом пуше в develop ─────────────
-deploy:dev:
-  extends: .deploy_base
-  script:
-    - |
-      ssh "$DEPLOY_USER@$DEPLOY_HOST" "
-        set -e
-        cd /opt/petmatch
-        echo '→ Авторизация в GitLab Registry...'
-        docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-        echo '→ Скачивание образов (тег: dev)...'
-        IMAGE_TAG=dev docker compose -f docker/docker-compose.deploy.yml pull
-        echo '→ Перезапуск сервисов...'
-        IMAGE_TAG=dev docker compose -f docker/docker-compose.deploy.yml up -d --remove-orphans
-        echo '→ Применение миграций...'
-        IMAGE_TAG=dev docker compose -f docker/docker-compose.deploy.yml exec -T php bin/console doctrine:migrations:migrate --no-interaction
-        echo '→ Очистка образов...'
-        docker image prune -f
-        echo '✓ DEV-деплой завершён'
-      "
-  environment:
-    name: dev
-    url: https://$DEPLOY_HOST
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "develop"'
-      when: on_success
-
-# ── PROD: вручную через кнопку в GitLab ──────────────────────
-deploy:prod:
-  extends: .deploy_base
   script:
     - |
       ssh "$DEPLOY_USER@$DEPLOY_HOST" "
@@ -295,4 +249,13 @@ deploy:prod:
         echo '→ Применение миграций...'
         IMAGE_TAG=latest docker compose -f docker/docker-compose.deploy.yml exec -T php bin/console doctrine:migrations:migrate --no-interaction
         echo '→ Очистка образов...'
-        docker image
+        docker image prune -f
+        echo '✓ Деплой завершён успешно'
+      "
+  environment:
+    name: prod
+    url: https://$DEPLOY_HOST
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: manual
+
