@@ -12,6 +12,9 @@ services:
     environment:
       APP_ENV: dev
       APP_DEBUG: "true"   # Symfony проверяет freshness кэша только при debug=true
+      PHP_IDE_CONFIG: "serverName=PetMatch"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Позволяет контейнеру достучаться до хоста (нужно для XDebug на Linux)
     # Фикс прав на var/ при старте (нужно для Windows-хоста)
     entrypoint: >
       sh -c "mkdir -p /var/www/html/var/cache /var/www/html/var/log &&
