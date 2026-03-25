@@ -23,7 +23,7 @@ html {
 
 body {
   color: var(--foreground);
-  background: var(--background);
+  /* фон задаётся на уровне каждой страницы, не здесь */
   min-height: 100vh;
 }
 
@@ -32,6 +32,18 @@ body {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+/* ── Auth page animations ─────────────────────────────── */
+@keyframes petFloat {
+  0%, 100% { transform: translateY(0px)   rotate(0deg)   scale(1);    }
+  30%       { transform: translateY(-16px) rotate(6deg)   scale(1.06); }
+  60%       { transform: translateY(-8px)  rotate(-3deg)  scale(0.97); }
+}
+
+@keyframes bubblePulse {
+  0%, 100% { transform: scale(1);   opacity: 0.12; }
+  50%       { transform: scale(1.1); opacity: 0.22; }
+}
 
 @layer utilities {
   .text-primary   { color: var(--primary); }
