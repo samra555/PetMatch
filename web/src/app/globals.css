@@ -19,12 +19,14 @@
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none;
 }
 
 body {
   color: var(--foreground);
   /* фон задаётся на уровне каждой страницы, не здесь */
   min-height: 100vh;
+  overscroll-behavior: none;
 }
 
 /* Кастомный скроллбар */

@@ -1,6 +1,6 @@
 'use client'
 
-import { CSSProperties, useState } from 'react'
+import { CSSProperties, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/hooks/useAuth'
 
@@ -23,6 +23,7 @@ const STRENGTH = [
 ]
 
 // ─── Декоративные животные ───────────────────────────────────────────────────
+// Все животные прижаты к левому или правому краю, чтобы не перекрывались формой
 interface AnimalDef {
   emoji: string
   pos:   CSSProperties
@@ -32,32 +33,50 @@ interface AnimalDef {
 }
 
 const ANIMALS: AnimalDef[] = [
-  { emoji: '🐶', pos: { top: '8%',     left: '2%'    }, dur: '3.2s', del: '0s',   size: '3.2rem' },
-  { emoji: '🐱', pos: { top: '12%',    right: '3%'   }, dur: '4.1s', del: '0.6s', size: '3rem'   },
-  { emoji: '🐰', pos: { top: '44%',    left: '1%'    }, dur: '3.8s', del: '1.0s', size: '2.8rem' },
-  { emoji: '🦊', pos: { top: '40%',    right: '1.5%' }, dur: '4.5s', del: '0.3s', size: '3.2rem' },
-  { emoji: '🐻', pos: { bottom: '18%', left: '4%'    }, dur: '3.5s', del: '0.8s', size: '3rem'   },
-  { emoji: '🐼', pos: { bottom: '12%', right: '5%'   }, dur: '4.2s', del: '1.3s', size: '3.2rem' },
-  { emoji: '🦜', pos: { top: '4%',     left: '22%'   }, dur: '5.0s', del: '0.4s', size: '2.6rem' },
-  { emoji: '🐹', pos: { bottom: '7%',  left: '26%'   }, dur: '3.7s', del: '1.6s', size: '2.4rem' },
-  { emoji: '🐠', pos: { top: '24%',    right: '11%'  }, dur: '4.8s', del: '0.9s', size: '2.6rem' },
-  { emoji: '🦋', pos: { bottom: '28%', left: '12%'   }, dur: '4.0s', del: '1.1s', size: '2.6rem' },
-  { emoji: '🐸', pos: { top: '4%',     right: '22%'  }, dur: '3.9s', del: '0.2s', size: '2.4rem' },
-  { emoji: '🐧', pos: { bottom: '6%',  right: '25%'  }, dur: '4.4s', del: '1.8s', size: '2.6rem' },
+  // Левая колонка
+  { emoji: '🐶', pos: { top: '6%',     left: '3%'  }, dur: '3.2s', del: '0s',   size: '3.4rem' },
+  { emoji: '🐰', pos: { top: '22%',    left: '2%'  }, dur: '3.8s', del: '1.0s', size: '3rem'   },
+  { emoji: '🦋', pos: { top: '40%',    left: '4%'  }, dur: '4.0s', del: '0.5s', size: '2.8rem' },
+  { emoji: '🐻', pos: { top: '58%',    left: '2%'  }, dur: '3.5s', del: '0.8s', size: '3.2rem' },
+  { emoji: '🐹', pos: { bottom: '10%', left: '5%'  }, dur: '3.7s', del: '1.6s', size: '2.6rem' },
+  { emoji: '🐸', pos: { bottom: '26%', left: '9%'  }, dur: '3.9s', del: '0.2s', size: '2.6rem' },
+  // Правая колонка
+  { emoji: '🐱', pos: { top: '6%',     right: '3%' }, dur: '4.1s', del: '0.6s', size: '3.2rem' },
+  { emoji: '🦊', pos: { top: '22%',    right: '2%' }, dur: '4.5s', del: '0.3s', size: '3.4rem' },
+  { emoji: '🐠', pos: { top: '40%',    right: '4%' }, dur: '4.8s', del: '0.9s', size: '2.8rem' },
+  { emoji: '🐼', pos: { top: '58%',    right: '2%' }, dur: '4.2s', del: '1.3s', size: '3.2rem' },
+  { emoji: '🦜', pos: { bottom: '10%', right: '5%' }, dur: '5.0s', del: '0.4s', size: '2.8rem' },
+  { emoji: '🐧', pos: { bottom: '26%', right: '9%' }, dur: '4.4s', del: '1.8s', size: '2.6rem' },
 ]
 
-const BUBBLES: { style: CSSProperties; delay: string }[] = [
-  { style: { top: '-80px',    left: '-80px',   width: '300px', height: '300px' }, delay: '0s'   },
-  { style: { bottom: '-90px', right: '-90px',  width: '350px', height: '350px' }, delay: '1.5s' },
-  { style: { top: '30%',      right: '-50px',  width: '200px', height: '200px' }, delay: '0.8s' },
-  { style: { bottom: '20%',   left: '-60px',   width: '240px', height: '240px' }, delay: '2.2s' },
-]
 
 interface Props {
   defaultTab?: 'login' | 'register'
 }
 
 export default function AuthCard({ defaultTab = 'login' }: Props) {
+  // Блокируем прокрутку страницы, чтобы колесо мыши не зумило/скроллило верстку
+  useEffect(() => {
+    const prevHtmlOverflow = document.documentElement.style.overflow
+    const prevBodyOverflow = document.body.style.overflow
+    const prevBodyHeight   = document.body.style.height
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    document.body.style.height   = '100%'
+
+    const preventScroll = (e: Event) => { e.preventDefault() }
+    window.addEventListener('wheel', preventScroll, { passive: false })
+    window.addEventListener('touchmove', preventScroll, { passive: false })
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow
+      document.body.style.overflow = prevBodyOverflow
+      document.body.style.height   = prevBodyHeight
+      window.removeEventListener('wheel', preventScroll)
+      window.removeEventListener('touchmove', preventScroll)
+    }
+  }, [])
+
   const [tab, setTab]     = useState<'login' | 'register'>(defaultTab)
   const [error, setError] = useState<string | null>(null)
 
@@ -98,15 +117,20 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
   )
 
   return (
+    /* ── Фиксированный фон на весь экран, не реагирует на прокрутку ── */
     <div
-      className="flex items-center justify-center min-h-screen relative overflow-hidden px-4 py-10"
-      style={{ background: 'linear-gradient(135deg, #0a1628 0%, #0d2846 35%, #0f3460 70%, #1a4a80 100%)' }}
+      className="fixed inset-0 overflow-hidden w-screen h-screen"
+      style={{
+        backgroundImage: 'url(/images/login-page.png)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center center',
+        backgroundRepeat: 'no-repeat',
+        backgroundAttachment: 'fixed',
+        backgroundColor: '#a9bfd8',
+      }}
     >
-      {/* ── Пузыри (абсолютные, вне потока) ── */}
-      {BUBBLES.map((b, i) => (
-        <div key={i} className="absolute rounded-full bg-white pointer-events-none"
-          style={{ ...b.style, animation: `bubblePulse 7s ease-in-out infinite ${b.delay}` }} />
-      ))}
+      {/* ── Лёгкий оверлей поверх фото ── */}
+      <div className="absolute inset-0 bg-black/15 pointer-events-none" />
 
       {/* ── Животные (абсолютные, только md+) ── */}
       {ANIMALS.map((a, i) => (
@@ -116,16 +140,20 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
             fontSize: a.size,
             lineHeight: 1,
             animation: `petFloat ${a.dur} ease-in-out infinite ${a.del}`,
-            filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.4))',
+            filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))',
           }}>
           {a.emoji}
         </div>
       ))}
 
-      {/* ── КАРТОЧКА (один потоковый элемент, центрируется flex-обёрткой) ── */}
+      {/* ── Центрирующая обёртка — статичная, без скролла ── */}
+      <div className="absolute inset-0 flex items-center justify-center px-4">
+
+      {/* ── КАРТОЧКА (скролл только внутри карточки на маленьких экранах) ── */}
       <div
-        className="relative z-10 w-full max-w-[420px] rounded-3xl overflow-hidden flex flex-col bg-white/95 backdrop-blur-md mx-auto border border-gray-200 shadow-2xl"
+        className="relative z-10 w-full max-w-[420px] rounded-3xl overflow-y-auto flex flex-col bg-white/95 backdrop-blur-md mx-auto border border-gray-200 shadow-2xl"
         style={{
+          maxHeight: 'calc(100vh - 32px)',
           boxShadow: '0 32px 80px rgba(0,0,0,0.55), 0 0 70px rgba(59,130,246,0.18)',
           outline: '1px solid rgba(0,0,0,0.06)',
         }}
@@ -312,6 +340,7 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
           <p className="text-xs text-gray-400">© 2025 PetMatch · Все права защищены</p>
         </div>
       </div>
+      </div>{/* конец центрирующей обёртки */}
     </div>
   )
 }
