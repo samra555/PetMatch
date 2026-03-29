@@ -28,6 +28,9 @@ services:
     App\Auth\Domain\Repository\RefreshTokenRepositoryInterface:
         alias: App\Auth\Infrastructure\Repository\DbalRefreshTokenRepository
 
+    App\Auth\Domain\Repository\EmailCodeRepositoryInterface:
+        alias: App\Auth\Infrastructure\Repository\DbalEmailCodeRepository
+
     App\Pet\Domain\Repository\PetRepositoryInterface:
         alias: App\Pet\Infrastructure\Repository\DbalPetRepository
 
@@ -74,4 +77,9 @@ services:
         arguments:
             $bucket: '%env(S3_BUCKET)%'
             $region: '%env(S3_REGION)%'
+
+    # Auth Mailer
+    App\Auth\Infrastructure\Mail\AuthMailer:
+        arguments:
+            $fromAddress: 'noreply@petmatch.local'
 

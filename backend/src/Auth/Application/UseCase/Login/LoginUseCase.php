@@ -23,7 +23,7 @@ final class LoginUseCase
         $email = Email::fromString($request->email);
         $user  = $this->userRepository->findByEmail($email);
 
-        if ($user === null || !$this->passwordHasher->verify($request->password, $user->getPasswordHash())) {
+        if ($user === null || $user->getPasswordHash() === null || !$this->passwordHasher->verify($request->password, $user->getPasswordHash())) {
             throw new ValidationException(['credentials' => 'Invalid email or password']);
         }
 

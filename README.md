@@ -43,6 +43,26 @@ cd petmatch
 - **API (backend)** → http://localhost
 - **Web (Next.js)** → http://localhost:3001
 - **RabbitMQ UI** → http://localhost:15672 (guest / guest)
+- **Mailpit (email)** → http://localhost:8025 — все отправленные письма ловятся тут
+
+---
+
+## Аутентификация
+
+Поддерживаются **два способа** входа и регистрации:
+
+### 1. Email + Пароль (классический)
+- **Регистрация**: `POST /api/v1/auth/register` `{ name, email, password }`
+- **Вход**: `POST /api/v1/auth/login` `{ email, password }`
+
+### 2. Email + Код (passwordless)
+- **Шаг 1 — запрос кода**: `POST /api/v1/auth/request-code` `{ email, purpose: "login" | "register" }`
+  - Отправляет 6-значный код на email (TTL 10 мин, макс 3 запроса за 15 мин)
+- **Шаг 2 — подтверждение**: `POST /api/v1/auth/verify-code` `{ email, code, purpose, name? }`
+  - Для `register` обязательно поле `name`
+  - Возвращает JWT access/refresh токены
+
+> В dev-среде все письма перехватываются Mailpit: http://localhost:8025
 
 ---
 

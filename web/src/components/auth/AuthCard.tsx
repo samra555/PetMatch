@@ -1,6 +1,6 @@
 'use client'
 
-import { CSSProperties, useEffect, useState } from 'react'
+import { CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/hooks/useAuth'
 
@@ -49,71 +49,239 @@ const ANIMALS: AnimalDef[] = [
   { emoji: '🐧', pos: { bottom: '26%', right: '9%' }, dur: '4.4s', del: '1.8s', size: '2.6rem' },
 ]
 
+// ─── Типы ────────────────────────────────────────────────────────────────────
+type Tab     = 'login' | 'register'
+type Method  = 'password' | 'code'
+type CodeStep = 'email' | 'verify'
 
 interface Props {
-  defaultTab?: 'login' | 'register'
+  defaultTab?: Tab
 }
 
 export default function AuthCard({ defaultTab = 'login' }: Props) {
-  // Блокируем прокрутку страницы, чтобы колесо мыши не зумило/скроллило верстку
+  // ── Блокируем прокрутку ──
   useEffect(() => {
-    const prevHtmlOverflow = document.documentElement.style.overflow
-    const prevBodyOverflow = document.body.style.overflow
-    const prevBodyHeight   = document.body.style.height
+    const prev = {
+      html: document.documentElement.style.overflow,
+      body: document.body.style.overflow,
+      h:    document.body.style.height,
+    }
     document.documentElement.style.overflow = 'hidden'
     document.body.style.overflow = 'hidden'
     document.body.style.height   = '100%'
-
-    const preventScroll = (e: Event) => { e.preventDefault() }
-    window.addEventListener('wheel', preventScroll, { passive: false })
-    window.addEventListener('touchmove', preventScroll, { passive: false })
-
+    const block = (e: Event) => e.preventDefault()
+    window.addEventListener('wheel', block, { passive: false })
+    window.addEventListener('touchmove', block, { passive: false })
     return () => {
-      document.documentElement.style.overflow = prevHtmlOverflow
-      document.body.style.overflow = prevBodyOverflow
-      document.body.style.height   = prevBodyHeight
-      window.removeEventListener('wheel', preventScroll)
-      window.removeEventListener('touchmove', preventScroll)
+      document.documentElement.style.overflow = prev.html
+      document.body.style.overflow = prev.body
+      document.body.style.height   = prev.h
+      window.removeEventListener('wheel', block)
+      window.removeEventListener('touchmove', block)
     }
   }, [])
 
-  const [tab, setTab]     = useState<'login' | 'register'>(defaultTab)
-  const [error, setError] = useState<string | null>(null)
+  // ── Общее состояние ──
+  const [tab, setTab]       = useState<Tab>(defaultTab)
+  const [method, setMethod] = useState<Method>('password')
+  const [error, setError]   = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
 
-  const [loginEmail,    setLoginEmail]    = useState('')
+  // ── Login: password ──
+  const [loginEmail, setLoginEmail]       = useState('')
   const [loginPassword, setLoginPassword] = useState('')
-  const [showLoginPw,   setShowLoginPw]   = useState(false)
+  const [showLoginPw, setShowLoginPw]     = useState(false)
 
-  const [name,      setName]      = useState('')
-  const [regEmail,  setRegEmail]  = useState('')
-  const [regPw,     setRegPw]     = useState('')
+  // ── Register: password ──
+  const [name, setName]         = useState('')
+  const [regEmail, setRegEmail] = useState('')
+  const [regPw, setRegPw]       = useState('')
   const [showRegPw, setShowRegPw] = useState(false)
 
-  const { login, register, isLoading } = useAuth()
-  const router  = useRouter()
+  // ── Code-based auth ──
+  const [codeEmail, setCodeEmail]     = useState('')
+  const [codeName, setCodeName]       = useState('')
+  const [codeStep, setCodeStep]       = useState<CodeStep>('email')
+  const [codeDigits, setCodeDigits]   = useState(['', '', '', '', '', ''])
+  const [countdown, setCountdown]     = useState(0)
+  const codeInputRefs = useRef<(HTMLInputElement | null)[]>([])
+
+  const { login, register, requestCode, verifyCode, isLoading } = useAuth()
+  const router   = useRouter()
   const strength = getStrength(regPw)
 
-  const switchTab = (t: 'login' | 'register') => { setTab(t); setError(null) }
+  // ── Таймер повторной отправки ──
+  useEffect(() => {
+    if (countdown <= 0) return
+    const id = setTimeout(() => setCountdown(c => c - 1), 1000)
+    return () => clearTimeout(id)
+  }, [countdown])
 
-  const handleLogin = async (e: React.FormEvent) => {
+  // ── Переключатели ──
+  const switchTab = (t: Tab) => {
+    setTab(t); setMethod('password'); setError(null); setSuccess(null)
+    setCodeStep('email'); setCodeDigits(['', '', '', '', '', ''])
+  }
+  const switchMethod = (m: Method) => {
+    setMethod(m); setError(null); setSuccess(null)
+    setCodeStep('email'); setCodeDigits(['', '', '', '', '', ''])
+  }
+
+  // ── Обработчики: пароль ──
+  const handleLoginPw = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null)
     try { await login(loginEmail, loginPassword); router.push('/discover') }
     catch (err: any) { setError(err?.response?.data?.message ?? 'Неверный email или пароль') }
   }
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleRegisterPw = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null)
     try { await register(name, regEmail, regPw); router.push('/discover') }
-    catch (err: any) { setError(err?.response?.data?.message ?? 'Что-то пошло не так. Попробуй снова.') }
+    catch (err: any) { setError(err?.response?.data?.message ?? 'Что-то пошло не так') }
   }
 
+  // ── Обработчики: код ──
+  const handleRequestCode = async (e: React.FormEvent) => {
+    e.preventDefault(); setError(null); setSuccess(null)
+    const purpose = tab // 'login' | 'register'
+    if (purpose === 'register' && !codeName.trim()) {
+      setError('Введите имя'); return
+    }
+    try {
+      const res = await requestCode(codeEmail, purpose)
+      setSuccess(res?.message ?? 'Код отправлен!')
+      setCodeStep('verify')
+      setCountdown(60)
+      // Фокус на первый инпут кода
+      setTimeout(() => codeInputRefs.current[0]?.focus(), 100)
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? err?.response?.data?.errors?.email ?? 'Не удалось отправить код')
+    }
+  }
+
+  const handleVerifyCode = useCallback(async (digits: string[]) => {
+    const code = digits.join('')
+    if (code.length !== 6) return
+    setError(null); setSuccess(null)
+    const purpose = tab
+    try {
+      await verifyCode(codeEmail, code, purpose, purpose === 'register' ? codeName : undefined)
+      router.push('/discover')
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? err?.response?.data?.errors?.code ?? 'Неверный код')
+      setCodeDigits(['', '', '', '', '', ''])
+      setTimeout(() => codeInputRefs.current[0]?.focus(), 100)
+    }
+  }, [tab, codeEmail, codeName, verifyCode, router])
+
+  const handleResend = async () => {
+    if (countdown > 0) return
+    setError(null); setSuccess(null)
+    try {
+      await requestCode(codeEmail, tab)
+      setSuccess('Код отправлен повторно!')
+      setCountdown(60)
+      setCodeDigits(['', '', '', '', '', ''])
+      setTimeout(() => codeInputRefs.current[0]?.focus(), 100)
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? 'Не удалось переотправить код')
+    }
+  }
+
+  // ── Обработка ввода 6-значного кода ──
+  const handleCodeDigitChange = (index: number, value: string) => {
+    if (!/^\d?$/.test(value)) return
+    const next = [...codeDigits]
+    next[index] = value
+    setCodeDigits(next)
+    if (value && index < 5) {
+      codeInputRefs.current[index + 1]?.focus()
+    }
+    // Авто-подтверждение когда введены все 6
+    if (value && next.every(d => d !== '')) {
+      handleVerifyCode(next)
+    }
+  }
+
+  const handleCodeKeyDown = (index: number, e: React.KeyboardEvent) => {
+    if (e.key === 'Backspace' && !codeDigits[index] && index > 0) {
+      codeInputRefs.current[index - 1]?.focus()
+    }
+  }
+
+  const handleCodePaste = (e: React.ClipboardEvent) => {
+    e.preventDefault()
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
+    if (!pasted) return
+    const next = [...codeDigits]
+    for (let i = 0; i < 6; i++) next[i] = pasted[i] || ''
+    setCodeDigits(next)
+    if (next.every(d => d !== '')) {
+      handleVerifyCode(next)
+    } else {
+      codeInputRefs.current[pasted.length]?.focus()
+    }
+  }
+
+  // ── Стили ──
   const inputCls =
     'w-full pl-11 pr-4 py-3 rounded-xl border border-gray-200 bg-gray-50 ' +
     'focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 ' +
     'focus:border-transparent transition text-gray-900 placeholder:text-gray-400 text-sm'
 
+  const btnPrimary =
+    'w-full py-3.5 rounded-xl font-semibold text-white transition-all disabled:opacity-50'
+
+  const btnStyle = {
+    background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+    boxShadow: '0 4px 18px rgba(59,130,246,0.45)',
+  }
+
   const Spinner = () => (
     <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />
+  )
+
+  // ── Метод-переключатель (табы Пароль / Код) ──
+  const MethodToggle = () => (
+    <div className="flex gap-2 mb-5">
+      {([
+        { key: 'password' as Method, icon: '🔒', label: 'Пароль' },
+        { key: 'code' as Method,     icon: '✉️', label: 'Код на email' },
+      ]).map(m => (
+        <button
+          key={m.key}
+          type="button"
+          onClick={() => switchMethod(m.key)}
+          className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all border ${
+            method === m.key
+              ? 'bg-blue-50 border-blue-200 text-blue-700 shadow-sm'
+              : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
+          }`}
+        >
+          {m.icon} {m.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  // ── 6-значный код-инпут ──
+  const CodeInput = () => (
+    <div className="flex justify-center gap-2 mb-4" onPaste={handleCodePaste}>
+      {codeDigits.map((d, i) => (
+        <input
+          key={i}
+          ref={el => { codeInputRefs.current[i] = el }}
+          type="text"
+          inputMode="numeric"
+          maxLength={1}
+          value={d}
+          onChange={e => handleCodeDigitChange(i, e.target.value)}
+          onKeyDown={e => handleCodeKeyDown(i, e)}
+          className="w-12 h-14 text-center text-xl font-bold rounded-xl border-2 border-gray-200 bg-gray-50 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-200 transition text-gray-900"
+          autoComplete="one-time-code"
+        />
+      ))}
+    </div>
   )
 
   return (
@@ -158,7 +326,7 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
           outline: '1px solid rgba(0,0,0,0.06)',
         }}
       >
-        {/* ── Синяя шапка с лого ── */}
+        {/* ── Шапка ── */}
         <div
           className="flex flex-col items-center justify-center pt-8 pb-7 px-8 relative overflow-hidden"
           style={{ background: 'linear-gradient(160deg, #1e40af 0%, #1d4ed8 50%, #2563eb 100%)' }}
@@ -172,23 +340,15 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
           <p className="text-blue-200 text-xs mt-1 relative z-10">Тиндер для питомцев</p>
         </div>
 
-        {/* ── Табы ── */}
+        {/* ── Табы Войти / Регистрация ── */}
         <div className="flex bg-white">
           {(['login', 'register'] as const).map(t => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => switchTab(t)}
+            <button key={t} type="button" onClick={() => switchTab(t)}
               className={`flex-1 py-3.5 text-sm font-semibold transition-all relative ${
-                tab === t
-                  ? 'text-blue-600 bg-white'
-                  : 'text-gray-400 bg-gray-50 hover:text-gray-600 hover:bg-gray-100/60'
-              }`}
-            >
+                tab === t ? 'text-blue-600 bg-white' : 'text-gray-400 bg-gray-50 hover:text-gray-600 hover:bg-gray-100/60'
+              }`}>
               {t === 'login' ? '🔑 Войти' : '✨ Регистрация'}
-              {tab === t && (
-                <span className="absolute bottom-0 left-6 right-6 h-0.5 rounded-t-full bg-blue-500" />
-              )}
+              {tab === t && <span className="absolute bottom-0 left-6 right-6 h-0.5 rounded-t-full bg-blue-500" />}
             </button>
           ))}
         </div>
@@ -198,144 +358,251 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
 
           {/* Ошибка */}
           {error && (
-            <div className="mb-5 flex items-start gap-2 bg-red-50 border border-red-200 text-red-600 rounded-xl px-4 py-3 text-sm">
+            <div className="mb-4 flex items-start gap-2 bg-red-50 border border-red-200 text-red-600 rounded-xl px-4 py-3 text-sm">
               <span className="shrink-0 mt-0.5">⚠️</span>
               <span>{error}</span>
             </div>
           )}
 
-          {/* ── Форма входа ── */}
-          {tab === 'login' && (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">
-                  Email
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">✉️</span>
-                  <input type="email" placeholder="you@example.com" required
-                    value={loginEmail} onChange={e => setLoginEmail(e.target.value)}
-                    className={inputCls} />
-                </div>
-              </div>
+          {/* Успех */}
+          {success && (
+            <div className="mb-4 flex items-start gap-2 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 text-sm">
+              <span className="shrink-0 mt-0.5">✅</span>
+              <span>{success}</span>
+            </div>
+          )}
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">
-                  Пароль
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔒</span>
-                  <input type={showLoginPw ? 'text' : 'password'} placeholder="••••••••" required
-                    value={loginPassword} onChange={e => setLoginPassword(e.target.value)}
-                    className={inputCls + ' pr-12'} />
-                  <button type="button" onClick={() => setShowLoginPw(v => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition text-base">
-                    {showLoginPw ? '🙈' : '👁️'}
+          {/* ╔══ ВХОД ══╗ */}
+          {tab === 'login' && (
+            <>
+              <MethodToggle />
+
+              {/* Вход по паролю */}
+              {method === 'password' && (
+                <form onSubmit={handleLoginPw} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Email</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">✉️</span>
+                      <input type="email" placeholder="you@example.com" required
+                        value={loginEmail} onChange={e => setLoginEmail(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Пароль</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔒</span>
+                      <input type={showLoginPw ? 'text' : 'password'} placeholder="••••••••" required
+                        value={loginPassword} onChange={e => setLoginPassword(e.target.value)} className={inputCls + ' pr-12'} />
+                      <button type="button" onClick={() => setShowLoginPw(v => !v)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition text-base">
+                        {showLoginPw ? '🙈' : '👁️'}
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" disabled={isLoading} className={btnPrimary + ' mt-1'} style={btnStyle}>
+                    {isLoading
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Входим...</span>
+                      : 'Войти 🐾'}
+                  </button>
+                </form>
+              )}
+
+              {/* Вход по коду */}
+              {method === 'code' && codeStep === 'email' && (
+                <form onSubmit={handleRequestCode} className="space-y-4">
+                  <p className="text-sm text-gray-500 text-center mb-2">
+                    Мы отправим 6-значный код на вашу почту
+                  </p>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Email</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">✉️</span>
+                      <input type="email" placeholder="you@example.com" required
+                        value={codeEmail} onChange={e => setCodeEmail(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <button type="submit" disabled={isLoading} className={btnPrimary + ' mt-1'} style={btnStyle}>
+                    {isLoading
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Отправляем...</span>
+                      : 'Получить код 📩'}
+                  </button>
+                </form>
+              )}
+
+              {method === 'code' && codeStep === 'verify' && (
+                <div className="space-y-4">
+                  <p className="text-sm text-gray-500 text-center">
+                    Код отправлен на <span className="font-semibold text-gray-700">{codeEmail}</span>
+                  </p>
+                  <CodeInput />
+                  <button
+                    onClick={() => handleVerifyCode(codeDigits)}
+                    disabled={isLoading || codeDigits.some(d => !d)}
+                    className={btnPrimary} style={btnStyle}
+                  >
+                    {isLoading
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Проверяем...</span>
+                      : 'Подтвердить 🐾'}
+                  </button>
+                  <div className="text-center">
+                    {countdown > 0 ? (
+                      <p className="text-sm text-gray-400">Отправить повторно через {countdown}с</p>
+                    ) : (
+                      <button type="button" onClick={handleResend} disabled={isLoading}
+                        className="text-sm font-semibold text-blue-500 hover:text-blue-700 transition">
+                        Отправить код повторно
+                      </button>
+                    )}
+                  </div>
+                  <button type="button" onClick={() => { setCodeStep('email'); setCodeDigits(['','','','','','']); setError(null); setSuccess(null) }}
+                    className="w-full text-sm text-gray-400 hover:text-gray-600 transition">
+                    ← Изменить email
                   </button>
                 </div>
-              </div>
+              )}
 
-              <button type="submit" disabled={isLoading}
-                className="w-full py-3.5 rounded-xl font-semibold text-white transition-all disabled:opacity-50 mt-1"
-                style={{
-                  background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-                  boxShadow: '0 4px 18px rgba(59,130,246,0.45)',
-                }}>
-                {isLoading
-                  ? <span className="flex items-center justify-center gap-2"><Spinner /> Входим...</span>
-                  : 'Войти 🐾'}
-              </button>
-
-              <p className="text-center text-sm text-gray-500 pt-1">
+              <p className="text-center text-sm text-gray-500 pt-4">
                 Нет аккаунта?{' '}
                 <button type="button" onClick={() => switchTab('register')}
                   className="font-semibold text-blue-500 hover:text-blue-700 transition">
                   Зарегистрироваться
                 </button>
               </p>
-            </form>
+            </>
           )}
 
-          {/* ── Форма регистрации ── */}
+          {/* ╔══ РЕГИСТРАЦИЯ ══╗ */}
           {tab === 'register' && (
-            <form onSubmit={handleRegister} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">
-                  Ваше имя
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">👤</span>
-                  <input type="text" placeholder="Иван Иванов" required
-                    value={name} onChange={e => setName(e.target.value)}
-                    className={inputCls} />
-                </div>
-              </div>
+            <>
+              <MethodToggle />
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">
-                  Email
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">✉️</span>
-                  <input type="email" placeholder="you@example.com" required
-                    value={regEmail} onChange={e => setRegEmail(e.target.value)}
-                    className={inputCls} />
-                </div>
-              </div>
+              {/* Регистрация по паролю */}
+              {method === 'password' && (
+                <form onSubmit={handleRegisterPw} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Ваше имя</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">👤</span>
+                      <input type="text" placeholder="Иван Иванов" required
+                        value={name} onChange={e => setName(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Email</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">✉️</span>
+                      <input type="email" placeholder="you@example.com" required
+                        value={regEmail} onChange={e => setRegEmail(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Пароль</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔒</span>
+                      <input type={showRegPw ? 'text' : 'password'} placeholder="Минимум 8 символов" required
+                        value={regPw} onChange={e => setRegPw(e.target.value)} className={inputCls + ' pr-12'} />
+                      <button type="button" onClick={() => setShowRegPw(v => !v)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition text-base">
+                        {showRegPw ? '🙈' : '👁️'}
+                      </button>
+                    </div>
+                    {regPw && (
+                      <div className="mt-2.5">
+                        <div className="flex gap-1 mb-1.5">
+                          {[0, 1, 2, 3].map(i => (
+                            <div key={i} className="h-1.5 flex-1 rounded-full transition-all duration-300"
+                              style={{ background: i < strength ? STRENGTH[strength].color : '#e5e7eb' }} />
+                          ))}
+                        </div>
+                        <p className="text-xs font-semibold" style={{ color: STRENGTH[strength]?.color }}>
+                          {STRENGTH[strength]?.label}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                  <button type="submit" disabled={isLoading} className={btnPrimary + ' mt-1'} style={btnStyle}>
+                    {isLoading
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Создаём аккаунт...</span>
+                      : 'Создать аккаунт 🐾'}
+                  </button>
+                </form>
+              )}
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">
-                  Пароль
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔒</span>
-                  <input type={showRegPw ? 'text' : 'password'} placeholder="Минимум 8 символов" required
-                    value={regPw} onChange={e => setRegPw(e.target.value)}
-                    className={inputCls + ' pr-12'} />
-                  <button type="button" onClick={() => setShowRegPw(v => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition text-base">
-                    {showRegPw ? '🙈' : '👁️'}
+              {/* Регистрация по коду */}
+              {method === 'code' && codeStep === 'email' && (
+                <form onSubmit={handleRequestCode} className="space-y-4">
+                  <p className="text-sm text-gray-500 text-center mb-2">
+                    Без пароля — мы отправим код на почту
+                  </p>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Ваше имя</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">👤</span>
+                      <input type="text" placeholder="Иван Иванов" required
+                        value={codeName} onChange={e => setCodeName(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Email</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">✉️</span>
+                      <input type="email" placeholder="you@example.com" required
+                        value={codeEmail} onChange={e => setCodeEmail(e.target.value)} className={inputCls} />
+                    </div>
+                  </div>
+                  <button type="submit" disabled={isLoading} className={btnPrimary + ' mt-1'} style={btnStyle}>
+                    {isLoading
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Отправляем...</span>
+                      : 'Получить код 📩'}
+                  </button>
+                </form>
+              )}
+
+              {method === 'code' && codeStep === 'verify' && (
+                <div className="space-y-4">
+                  <p className="text-sm text-gray-500 text-center">
+                    Код отправлен на <span className="font-semibold text-gray-700">{codeEmail}</span>
+                  </p>
+                  <CodeInput />
+                  <button
+                    onClick={() => handleVerifyCode(codeDigits)}
+                    disabled={isLoading || codeDigits.some(d => !d)}
+                    className={btnPrimary} style={btnStyle}
+                  >
+                    {isLoading
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Создаём аккаунт...</span>
+                      : 'Подтвердить и создать аккаунт 🐾'}
+                  </button>
+                  <div className="text-center">
+                    {countdown > 0 ? (
+                      <p className="text-sm text-gray-400">Отправить повторно через {countdown}с</p>
+                    ) : (
+                      <button type="button" onClick={handleResend} disabled={isLoading}
+                        className="text-sm font-semibold text-blue-500 hover:text-blue-700 transition">
+                        Отправить код повторно
+                      </button>
+                    )}
+                  </div>
+                  <button type="button" onClick={() => { setCodeStep('email'); setCodeDigits(['','','','','','']); setError(null); setSuccess(null) }}
+                    className="w-full text-sm text-gray-400 hover:text-gray-600 transition">
+                    ← Изменить данные
                   </button>
                 </div>
+              )}
 
-                {regPw && (
-                  <div className="mt-2.5">
-                    <div className="flex gap-1 mb-1.5">
-                      {[0, 1, 2, 3].map(i => (
-                        <div key={i} className="h-1.5 flex-1 rounded-full transition-all duration-300"
-                          style={{ background: i < strength ? STRENGTH[strength].color : '#e5e7eb' }} />
-                      ))}
-                    </div>
-                    <p className="text-xs font-semibold" style={{ color: STRENGTH[strength]?.color }}>
-                      {STRENGTH[strength]?.label}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <button type="submit" disabled={isLoading}
-                className="w-full py-3.5 rounded-xl font-semibold text-white transition-all disabled:opacity-50 mt-1"
-                style={{
-                  background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-                  boxShadow: '0 4px 18px rgba(59,130,246,0.45)',
-                }}>
-                {isLoading
-                  ? <span className="flex items-center justify-center gap-2"><Spinner /> Создаём аккаунт...</span>
-                  : 'Создать аккаунт 🐾'}
-              </button>
-
-              <p className="text-center text-sm text-gray-500 pt-1">
+              <p className="text-center text-sm text-gray-500 pt-4">
                 Уже есть аккаунт?{' '}
                 <button type="button" onClick={() => switchTab('login')}
                   className="font-semibold text-blue-500 hover:text-blue-700 transition">
                   Войти
                 </button>
               </p>
-            </form>
+            </>
           )}
         </div>
 
-        {/* ── Подвал карточки ── */}
+        {/* ── Подвал ── */}
         <div className="bg-white px-8 pb-5 text-center">
           <p className="text-xs text-gray-400">© 2025 PetMatch · Все права защищены</p>
         </div>

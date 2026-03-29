@@ -37,6 +37,7 @@ switch ($Command) {
         Write-Host "  API:      http://localhost"
         Write-Host "  Web:      http://localhost:3001"
         Write-Host "  RabbitMQ: http://localhost:15672"
+        Write-Host "  Mailpit:  http://localhost:8025"
     }
     "hooks"   {
         git config core.hooksPath .githooks

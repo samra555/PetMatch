@@ -1,0 +1,15 @@
+framework:
+    messenger:
+        transports:
+            # В dev переключаем async → sync://, чтобы не нужен был RabbitMQ.
+            # Все события обрабатываются прямо в запросе, синхронно.
+            async: 'sync://'
+
+        buses:
+            messenger.bus.default:
+                default_middleware:
+                    enabled: true
+                    # У UserRegisteredEvent (и других новых событий) может не быть
+                    # обработчика — без этого флага вылетит NoHandlerForMessageException.
+                    allow_no_handlers: true
+

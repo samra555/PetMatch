@@ -38,7 +38,13 @@ final class ApiAuthenticator extends AbstractAuthenticator
         }
 
         return new SelfValidatingPassport(
-            new UserBadge($payload['sub'], fn(string $id) => $this->userRepository->findById(Uuid::fromString($id)))
+            new UserBadge($payload['sub'], function (string $id) {
+                $user = $this->userRepository->findById(Uuid::fromString($id));
+                if ($user === null) {
+                    throw new \Symfony\Component\Security\Core\Exception\UserNotFoundException();
+                }
+                return new SecurityUser($user);
+            })
         );
     }
 

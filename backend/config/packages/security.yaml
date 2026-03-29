@@ -5,7 +5,7 @@ security:
 
     providers:
         app_user_provider:
-            id: App\Auth\Infrastructure\Security\ApiAuthenticator
+            id: App\Auth\Infrastructure\Security\UserProvider
 
     firewalls:
         dev:

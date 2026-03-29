@@ -11,13 +11,14 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use App\Auth\Infrastructure\Security\SecurityUser;
 
 #[Route('/api/v1/users/me', methods: ['PUT'])]
 final class UpdateProfileController
 {
     public function __construct(private readonly UpdateProfileUseCase $useCase) {}
 
-    public function __invoke(Request $request, #[CurrentUser] $user): JsonResponse
+    public function __invoke(Request $request, #[CurrentUser] SecurityUser $user): JsonResponse
     {
         $data = json_decode($request->getContent(), true) ?? [];
 
