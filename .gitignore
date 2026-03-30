@@ -2,6 +2,7 @@
 backend/vendor/
 backend/var/cache/
 backend/var/log/
+backend/var/coverage/
 backend/.env.local
 backend/.env.*.local
 backend/config/jwt/

@@ -14,11 +14,11 @@
             <directory>tests/Functional</directory>
         </testsuite>
     </testsuites>
-    <coverage>
+    <source>
         <include>
             <directory suffix=".php">src</directory>
         </include>
-    </coverage>
+    </source>
     <php>
         <env name="APP_ENV" value="test"/>
         <env name="DATABASE_URL" value="postgresql://petmatch:secret@localhost:5432/petmatch_test"/>

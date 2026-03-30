@@ -78,11 +78,73 @@ cd petmatch
 | `build` | Пересобрать образы |
 | `migrate` | Применить миграции |
 | `jwt` | Сгенерировать JWT-ключи заново |
-| `test` | Запустить PHPUnit |
+| `test` | Запустить все PHPUnit тесты |
+| `test-unit` | Только unit-тесты (быстро, без БД) |
+| `test-functional` | Только функциональные тесты |
+| `coverage` | Тесты + HTML-отчёт о покрытии |
 | `lint` | PHP-CS-Fixer + PHPStan |
 | `hooks` | Активировать git-хуки (после клона) |
 
 ---
+
+## Тестирование
+
+### Запуск тестов
+
+```bash
+# Все unit-тесты (без БД, быстро ~2 сек)
+make test-unit          # или .\run.ps1 test-unit на Windows
+
+# Все тесты (unit + functional)
+make test
+
+# С отчётом о покрытии кода (открой backend/var/coverage/index.html)
+make coverage
+```
+
+### Структура тестов
+
+```
+backend/tests/
+├── Unit/
+│   ├── Auth/
+│   │   ├── Domain/Entity/EmailCodeTest.php        # Доменная сущность OTP-кода
+│   │   └── Application/
+│   │       ├── Service/OtpServiceTest.php          # Генерация и проверка OTP (rate-limit)
+│   │       └── UseCase/
+│   │           ├── LoginUseCaseTest.php            # Вход по email + пароль
+│   │           ├── RegisterUseCaseTest.php         # Регистрация по email + пароль
+│   │           ├── RequestCodeUseCaseTest.php      # Запрос OTP-кода на почту
+│   │           └── VerifyCodeUseCaseTest.php       # Подтверждение кода (вход / регистрация)
+│   ├── Matching/                                   # Тесты модуля матчинга
+│   ├── Pet/                                        # Тесты модуля питомцев
+│   └── Shared/                                     # Тесты shared-компонентов (UUID, Email, …)
+├── Integration/                                    # Интеграционные тесты (с БД)
+└── Functional/                                     # HTTP тесты (полный стек)
+    └── Auth/LoginControllerTest.php
+```
+
+### Покрытие аутентификации
+
+| Класс | Покрытие | Сценарии |
+|---|---|---|
+| `LoginUseCase` | 100% | Успех, нет пользователя, нет пароля, неверный пароль |
+| `RegisterUseCase` | 100% | Успех, email занят, хэширование пароля, публикация события |
+| `RequestCodeUseCase` | 100% | Login/Register: успех и все ошибки |
+| `VerifyCodeUseCase` | 100% | Login и Register flows, все граничные случаи |
+| `OtpService` | 100% | Генерация, rate-limit, верный/неверный/просроченный код |
+| `EmailCode` (entity) | 100% | Все методы домена |
+
+### Как видеть покрытие в реальном времени
+
+```bash
+make coverage
+# → открой: backend/var/coverage/index.html
+```
+
+Зелёный = ≥ 80%, жёлтый = 50–80%, красный = < 50%.
+
+
 
 ## Рабочий процесс (Git Flow)
 

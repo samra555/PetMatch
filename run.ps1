@@ -10,7 +10,14 @@ switch ($Command) {
     "down"    { Invoke-Expression "$compose down" }
     "build"   { Invoke-Expression "$compose build" }
     "migrate" { Invoke-Expression "$compose exec php php bin/console doctrine:migrations:migrate --no-interaction" }
-    "test"    { Invoke-Expression "$compose exec php php vendor/bin/phpunit" }
+    "test"            { Invoke-Expression "$compose exec php sh -c 'XDEBUG_MODE=off vendor/bin/phpunit'" }
+    "test-unit"       { Invoke-Expression "$compose exec php sh -c 'XDEBUG_MODE=off vendor/bin/phpunit --testsuite Unit'" }
+    "test-functional" { Invoke-Expression "$compose exec php sh -c 'XDEBUG_MODE=off vendor/bin/phpunit --testsuite Functional'" }
+    "coverage"        {
+        Invoke-Expression "$compose exec -e XDEBUG_MODE=coverage php vendor/bin/phpunit --coverage-html var/coverage --coverage-text"
+        Write-Host ""
+        Write-Host "Coverage report: backend/var/coverage/index.html" -ForegroundColor Green
+    }
     "lint"    {
         Invoke-Expression "$compose exec php vendor/bin/php-cs-fixer fix --dry-run"
         Invoke-Expression "$compose exec php vendor/bin/phpstan analyse"
@@ -51,11 +58,14 @@ switch ($Command) {
         Write-Host "  up       Start all containers"
         Write-Host "  down     Stop containers"
         Write-Host "  build    Rebuild images"
-        Write-Host "  migrate  Run migrations"
-        Write-Host "  jwt      Generate JWT keys"
-        Write-Host "  test     Run PHPUnit"
-        Write-Host "  lint     PHP-CS-Fixer + PHPStan"
-        Write-Host "  hooks    Enable git hooks"
+        Write-Host "  migrate          Run migrations"
+        Write-Host "  jwt              Generate JWT keys"
+        Write-Host "  test             Run all PHPUnit tests"
+        Write-Host "  test-unit        Run only unit tests (fast, no DB)"
+        Write-Host "  test-functional  Run only functional tests"
+        Write-Host "  coverage         Run tests + generate HTML coverage report"
+        Write-Host "  lint             PHP-CS-Fixer + PHPStan"
+        Write-Host "  hooks            Enable git hooks"
         Write-Host ""
     }
 }

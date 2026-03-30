@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Auth\Application\UseCase\RequestCode;
 
-use App\Auth\Application\Service\OtpService;
-use App\Auth\Infrastructure\Mail\AuthMailer;
+use App\Auth\Application\Port\AuthMailerInterface;
+use App\Auth\Application\Service\OtpServiceInterface;
 use App\Shared\Domain\Exception\ValidationException;
 use App\Shared\Domain\ValueObject\Email;
 use App\User\Domain\Repository\UserRepositoryInterface;
@@ -13,8 +13,8 @@ use App\User\Domain\Repository\UserRepositoryInterface;
 final class RequestCodeUseCase
 {
     public function __construct(
-        private readonly OtpService $otpService,
-        private readonly AuthMailer $authMailer,
+        private readonly OtpServiceInterface $otpService,
+        private readonly AuthMailerInterface $authMailer,
         private readonly UserRepositoryInterface $userRepository,
     ) {}
 

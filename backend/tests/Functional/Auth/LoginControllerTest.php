@@ -6,7 +6,7 @@ namespace App\Tests\Functional\Auth;
 
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
-final class LoginControllerTest extends TestCase
+final class LoginControllerTest extends WebTestCase
 {
     public function testLoginReturnsTokens(): void
     {

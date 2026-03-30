@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Auth\Application\UseCase\VerifyCode;
 
-use App\Auth\Application\Service\OtpService;
-use App\Auth\Application\Service\TokenService;
+use App\Auth\Application\Service\OtpServiceInterface;
+use App\Auth\Application\Service\TokenServiceInterface;
 use App\Shared\Application\Bus\EventBusInterface;
 use App\Shared\Domain\Exception\ValidationException;
 use App\Shared\Domain\ValueObject\Email;
@@ -17,8 +17,8 @@ use App\User\Domain\Repository\UserRepositoryInterface;
 final class VerifyCodeUseCase
 {
     public function __construct(
-        private readonly OtpService $otpService,
-        private readonly TokenService $tokenService,
+        private readonly OtpServiceInterface $otpService,
+        private readonly TokenServiceInterface $tokenService,
         private readonly UserRepositoryInterface $userRepository,
         private readonly EventBusInterface $eventBus,
     ) {}

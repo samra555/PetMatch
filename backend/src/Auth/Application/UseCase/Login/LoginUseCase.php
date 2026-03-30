@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Application\UseCase\Login;
 
-use App\Auth\Application\Service\TokenService;
+use App\Auth\Application\Service\TokenServiceInterface;
 use App\Auth\Domain\Service\PasswordHasherInterface;
 use App\Shared\Domain\Exception\ValidationException;
 use App\Shared\Domain\ValueObject\Email;
@@ -15,7 +15,7 @@ final class LoginUseCase
     public function __construct(
         private readonly UserRepositoryInterface $userRepository,
         private readonly PasswordHasherInterface $passwordHasher,
-        private readonly TokenService $tokenService,
+        private readonly TokenServiceInterface $tokenService,
     ) {}
 
     public function __invoke(LoginRequest $request): LoginResponse

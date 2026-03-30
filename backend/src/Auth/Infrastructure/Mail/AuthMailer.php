@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Auth\Infrastructure\Mail;
 
+use App\Auth\Application\Port\AuthMailerInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
 
-final class AuthMailer
+final class AuthMailer implements AuthMailerInterface
 {
     public function __construct(
         private readonly MailerInterface $mailer,

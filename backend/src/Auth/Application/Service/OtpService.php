@@ -8,7 +8,7 @@ use App\Auth\Domain\Entity\EmailCode;
 use App\Auth\Domain\Repository\EmailCodeRepositoryInterface;
 use App\Shared\Domain\Exception\ValidationException;
 
-final class OtpService
+final class OtpService implements OtpServiceInterface
 {
     private const MAX_SENDS_PER_WINDOW = 3;
     private const WINDOW_MINUTES       = 15;

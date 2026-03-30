@@ -9,7 +9,7 @@ use App\Auth\Domain\Repository\RefreshTokenRepositoryInterface;
 use App\Auth\Infrastructure\Security\JwtTokenManager;
 use App\Shared\Domain\ValueObject\Uuid;
 
-final class TokenService
+final class TokenService implements TokenServiceInterface
 {
     public function __construct(
         private readonly JwtTokenManager $jwtManager,
