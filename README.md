@@ -68,22 +68,24 @@ cd petmatch
 
 ## Команды
 
-> **Mac/Linux** используют `make <команда>`, **Windows** — `.\run.ps1 <команда>`
+> **Mac/Linux** → `make <команда>`  
+> **Windows** → `.\run.ps1 <команда>`  
+> Все команды одинаковые, только запускаются по-разному.
 
-| Команда | Описание |
-|---|---|
-| `setup` | 🚀 Первый запуск: сборка + зависимости + JWT + миграции |
-| `up` | Поднять все сервисы (Docker) |
-| `down` | Остановить сервисы |
-| `build` | Пересобрать образы |
-| `migrate` | Применить миграции |
-| `jwt` | Сгенерировать JWT-ключи заново |
-| `test` | Запустить все PHPUnit тесты |
-| `test-unit` | Только unit-тесты (быстро, без БД) |
-| `test-functional` | Только функциональные тесты |
-| `coverage` | Тесты + HTML-отчёт о покрытии |
-| `lint` | PHP-CS-Fixer + PHPStan |
-| `hooks` | Активировать git-хуки (после клона) |
+| Команда | Mac/Linux | Windows |
+|---|---|---|
+| Первый запуск | `make setup` | `.\run.ps1 setup` |
+| Поднять сервисы | `make up` | `.\run.ps1 up` |
+| Остановить сервисы | `make down` | `.\run.ps1 down` |
+| Пересобрать образы | `make build` | `.\run.ps1 build` |
+| Применить миграции | `make migrate` | `.\run.ps1 migrate` |
+| Сгенерировать JWT | `make jwt` | `.\run.ps1 jwt` |
+| Все тесты | `make test` | `.\run.ps1 test` |
+| Только unit-тесты | `make test-unit` | `.\run.ps1 test-unit` |
+| Только functional | `make test-functional` | `.\run.ps1 test-functional` |
+| Покрытие кода | `make coverage` | `.\run.ps1 coverage` |
+| Линтер | `make lint` | `.\run.ps1 lint` |
+| Git-хуки | `make hooks` | `.\run.ps1 hooks` |
 
 ---
 
@@ -92,15 +94,22 @@ cd petmatch
 ### Запуск тестов
 
 ```bash
-# Все unit-тесты (без БД, быстро ~2 сек)
-make test-unit          # или .\run.ps1 test-unit на Windows
-
-# Все тесты (unit + functional)
-make test
-
-# С отчётом о покрытии кода (открой backend/var/coverage/index.html)
-make coverage
+# Mac / Linux
+make test-unit        # только unit-тесты (без БД, ~2 сек)
+make test             # все тесты
+make coverage         # тесты + HTML-отчёт → открой backend/var/coverage/index.html
 ```
+
+```powershell
+# Windows (PowerShell)
+.\run.ps1 test-unit
+.\run.ps1 test
+.\run.ps1 coverage
+```
+
+> **Почему не работает `make` на Windows?**
+> `make` — Unix-утилита, на Windows её нет. Используй `.\run.ps1` — это полный аналог со всеми теми же командами.
+> Если хочешь именно `make` — установи через Chocolatey: `choco install make`
 
 ### Структура тестов
 
@@ -129,7 +138,7 @@ backend/tests/
 | Класс | Покрытие | Сценарии |
 |---|---|---|
 | `LoginUseCase` | 100% | Успех, нет пользователя, нет пароля, неверный пароль |
-| `RegisterUseCase` | 100% | Успех, email занят, хэширование пароля, публикация события |
+| `RegisterUseCase` | 100% | Успех, email занят, хэширование пароля, публикаци�� события |
 | `RequestCodeUseCase` | 100% | Login/Register: успех и все ошибки |
 | `VerifyCodeUseCase` | 100% | Login и Register flows, все граничные случаи |
 | `OtpService` | 100% | Генерация, rate-limit, верный/неверный/просроченный код |
