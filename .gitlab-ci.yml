@@ -74,7 +74,7 @@ backend:unit-test:
     - docker-php-ext-install pdo pdo_pgsql zip > /dev/null
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
     - cd backend
-    - composer install --no-interaction --prefer-dist --no-progress --quiet
+    - composer install --no-interaction --prefer-dist --no-progress --quiet --no-scripts
   script:
     - echo "==> PHPUnit Unit testsuite"
     - vendor/bin/phpunit --testsuite=Unit --testdox
