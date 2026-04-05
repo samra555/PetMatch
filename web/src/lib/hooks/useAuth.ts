@@ -19,10 +19,10 @@ export function useAuth() {
     }
   }
 
-  const register = async (name: string, email: string, password: string) => {
+  const register = async (name: string, email: string, password: string, code: string) => {
     setIsLoading(true)
     try {
-      await api.post('/auth/register', { name, email, password })
+      await api.post('/auth/register', { name, email, password, code })
       await login(email, password)
     } finally {
       setIsLoading(false)

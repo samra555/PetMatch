@@ -78,9 +78,10 @@ final class OtpServiceTest extends TestCase
         $this->repo->method('findActiveByEmail')->willReturn($emailCode);
         $this->repo->expects($this->once())->method('update');
 
-        $result = $this->service->verify('test@example.com', '123456', 'login');
+        $this->service->verify('test@example.com', '123456', 'login');
 
-        $this->assertTrue($result->isUsed());
+        // код помечается как использованный прямо в объекте
+        $this->assertTrue($emailCode->isUsed());
     }
 
     public function testVerifyThrowsWhenNoCodeFound(): void

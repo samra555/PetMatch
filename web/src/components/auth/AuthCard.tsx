@@ -1,6 +1,7 @@
 'use client'
 
 import { CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/hooks/useAuth'
 
@@ -49,7 +50,21 @@ const ANIMALS: AnimalDef[] = [
   { emoji: '🐧', pos: { bottom: '26%', right: '9%' }, dur: '4.4s', del: '1.8s', size: '2.6rem' },
 ]
 
-// ─── Типы ────────────────────────────────────────────────────────────────────
+// ─── Извлечь читаемую ошибку из ответа бэка ────────────────────────────────
+// Бэк возвращает: { success: false, message: "Validation failed", errors: { email: "..." } }
+// Показываем первое значение из errors, иначе message, иначе fallback
+function extractError(err: unknown, fallback: string): string {
+  const data = (err as any)?.response?.data
+  if (!data) return fallback
+  if (data.errors && typeof data.errors === 'object') {
+    const first = Object.values(data.errors)[0]
+    if (first) return String(first)
+  }
+  if (data.message && data.message !== 'Validation failed') return data.message
+  return fallback
+}
+
+
 type Tab     = 'login' | 'register'
 type Method  = 'password' | 'code'
 type CodeStep = 'email' | 'verify'
@@ -93,10 +108,13 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
   const [showLoginPw, setShowLoginPw]     = useState(false)
 
   // ── Register: password ──
-  const [name, setName]         = useState('')
-  const [regEmail, setRegEmail] = useState('')
-  const [regPw, setRegPw]       = useState('')
-  const [showRegPw, setShowRegPw] = useState(false)
+  const [name, setName]             = useState('')
+  const [regEmail, setRegEmail]     = useState('')
+  const [regPw, setRegPw]           = useState('')
+  const [showRegPw, setShowRegPw]   = useState(false)
+  const [regPwStep, setRegPwStep]   = useState<'form' | 'verify'>('form')
+  const [regPwDigits, setRegPwDigits] = useState(['', '', '', '', '', ''])
+  const regPwCodeRefs = useRef<(HTMLInputElement | null)[]>([])
 
   // ── Code-based auth ──
   const [codeEmail, setCodeEmail]     = useState('')
@@ -121,24 +139,48 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
   const switchTab = (t: Tab) => {
     setTab(t); setMethod('password'); setError(null); setSuccess(null)
     setCodeStep('email'); setCodeDigits(['', '', '', '', '', ''])
+    setRegPwStep('form'); setRegPwDigits(['', '', '', '', '', ''])
   }
   const switchMethod = (m: Method) => {
     setMethod(m); setError(null); setSuccess(null)
     setCodeStep('email'); setCodeDigits(['', '', '', '', '', ''])
+    setRegPwStep('form'); setRegPwDigits(['', '', '', '', '', ''])
   }
 
   // ── Обработчики: пароль ──
   const handleLoginPw = async (e: React.FormEvent) => {
     e.preventDefault(); setError(null)
     try { await login(loginEmail, loginPassword); router.push('/discover') }
-    catch (err: any) { setError(err?.response?.data?.message ?? 'Неверный email или пароль') }
+    catch (err: any) { setError(extractError(err, 'Неверный email или пароль')) }
   }
 
+  // Шаг 1: отправить OTP на email
   const handleRegisterPw = async (e: React.FormEvent) => {
-    e.preventDefault(); setError(null)
-    try { await register(name, regEmail, regPw); router.push('/discover') }
-    catch (err: any) { setError(err?.response?.data?.message ?? 'Что-то пошло не так') }
+    e.preventDefault(); setError(null); setSuccess(null)
+    try {
+      await requestCode(regEmail, 'register')
+      setRegPwStep('verify')
+      setCountdown(60)
+      setTimeout(() => regPwCodeRefs.current[0]?.focus(), 100)
+    } catch (err: any) {
+      setError(extractError(err, 'Не удалось отправить код'))
+    }
   }
+
+  // Шаг 2: подтвердить OTP и создать аккаунт с паролем
+  const handleRegisterPwVerify = useCallback(async (digits: string[]) => {
+    const code = digits.join('')
+    if (code.length !== 6) return
+    setError(null)
+    try {
+      await register(name, regEmail, regPw, code)
+      router.push('/discover')
+    } catch (err: any) {
+      setError(extractError(err, 'Что-то пошло не так'))
+      setRegPwDigits(['', '', '', '', '', ''])
+      setTimeout(() => regPwCodeRefs.current[0]?.focus(), 100)
+    }
+  }, [name, regEmail, regPw, register, router])
 
   // ── Обработчики: код ──
   const handleRequestCode = async (e: React.FormEvent) => {
@@ -155,7 +197,7 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
       // Фокус на первый инпут кода
       setTimeout(() => codeInputRefs.current[0]?.focus(), 100)
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? err?.response?.data?.errors?.email ?? 'Не удалось отправить код')
+      setError(extractError(err, 'Не удалось отправить код'))
     }
   }
 
@@ -168,7 +210,7 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
       await verifyCode(codeEmail, code, purpose, purpose === 'register' ? codeName : undefined)
       router.push('/discover')
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? err?.response?.data?.errors?.code ?? 'Неверный код')
+      setError(extractError(err, 'Неверный код'))
       setCodeDigits(['', '', '', '', '', ''])
       setTimeout(() => codeInputRefs.current[0]?.focus(), 100)
     }
@@ -184,7 +226,7 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
       setCodeDigits(['', '', '', '', '', ''])
       setTimeout(() => codeInputRefs.current[0]?.focus(), 100)
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? 'Не удалось переотправить код')
+      setError(extractError(err, 'Не удалось переотправить код'))
     }
   }
 
@@ -285,20 +327,18 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
   )
 
   return (
-    /* ── Фиксированный фон на весь экран, не реагирует на прокрутку ── */
+    /* ── Фиксированный фон на весь экран ── */
     <div
       className="fixed inset-0 overflow-hidden w-screen h-screen"
-      style={{
-        backgroundImage: 'url(/images/login-page.png)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center center',
-        backgroundRepeat: 'no-repeat',
-        backgroundAttachment: 'fixed',
-        backgroundColor: '#a9bfd8',
-      }}
+      style={{ background: 'linear-gradient(135deg, #3884da 0%, #73bdfa 40%, #6abdfe 60%, #3884da 100%)' }}
     >
-      {/* ── Лёгкий оверлей поверх фото ── */}
-      <div className="absolute inset-0 bg-black/15 pointer-events-none" />
+      {/* ── Центральное изображение целиком ── */}
+      <div className="absolute inset-0">
+        <Image src="/images/login-page.png" alt="" fill priority quality={90} className="object-contain" />
+      </div>
+
+      {/* ── Лёгкий оверлей ── */}
+      <div className="absolute inset-0 bg-black/10 pointer-events-none" style={{ zIndex: 2 }} />
 
       {/* ── Животные (абсолютные, только md+) ── */}
       {ANIMALS.map((a, i) => (
@@ -309,13 +349,14 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
             lineHeight: 1,
             animation: `petFloat ${a.dur} ease-in-out infinite ${a.del}`,
             filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))',
+            zIndex: 3,
           }}>
           {a.emoji}
         </div>
       ))}
 
       {/* ── Центрирующая обёртка — статичная, без скролла ── */}
-      <div className="absolute inset-0 flex items-center justify-center px-4">
+      <div className="absolute inset-0 flex items-center justify-center px-4" style={{ zIndex: 4 }}>
 
       {/* ── КАРТОЧКА (скролл только внутри карточки на маленьких экранах) ── */}
       <div
@@ -477,8 +518,8 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
             <>
               <MethodToggle />
 
-              {/* Регистрация по паролю */}
-              {method === 'password' && (
+              {/* Регистрация по паролю — Шаг 1: форма */}
+              {method === 'password' && regPwStep === 'form' && (
                 <form onSubmit={handleRegisterPw} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wider">Ваше имя</label>
@@ -523,11 +564,81 @@ export default function AuthCard({ defaultTab = 'login' }: Props) {
                   </div>
                   <button type="submit" disabled={isLoading} className={btnPrimary + ' mt-1'} style={btnStyle}>
                     {isLoading
-                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Создаём аккаунт...</span>
-                      : 'Создать аккаунт 🐾'}
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Отправляем код...</span>
+                      : 'Далее — подтвердить email 📩'}
                   </button>
                 </form>
               )}
+
+              {/* Регистрация по паролю — Шаг 2: ввод OTP */}
+              {method === 'password' && regPwStep === 'verify' && (
+                <div className="space-y-4">
+                  <p className="text-sm text-gray-500 text-center">
+                    Код отправлен на <span className="font-semibold text-gray-700">{regEmail}</span>
+                  </p>
+                  <div className="flex justify-center gap-2">
+                    {regPwDigits.map((d, i) => (
+                      <input
+                        key={i}
+                        ref={el => { regPwCodeRefs.current[i] = el }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={d}
+                        onChange={e => {
+                          const val = e.target.value.replace(/\D/, '')
+                          const next = [...regPwDigits]
+                          next[i] = val
+                          setRegPwDigits(next)
+                          if (val && i < 5) regPwCodeRefs.current[i + 1]?.focus()
+                          if (val && next.every(x => x !== '')) handleRegisterPwVerify(next)
+                        }}
+                        onKeyDown={e => {
+                          if (e.key === 'Backspace' && !regPwDigits[i] && i > 0)
+                            regPwCodeRefs.current[i - 1]?.focus()
+                        }}
+                        onPaste={e => {
+                          e.preventDefault()
+                          const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6)
+                          const next = [...regPwDigits]
+                          for (let j = 0; j < 6; j++) next[j] = pasted[j] || ''
+                          setRegPwDigits(next)
+                          if (next.every(x => x !== '')) handleRegisterPwVerify(next)
+                          else regPwCodeRefs.current[pasted.length]?.focus()
+                        }}
+                        className="w-12 h-14 text-center text-xl font-bold rounded-xl border-2 border-gray-200 bg-gray-50 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-200 transition text-gray-900"
+                        autoComplete="one-time-code"
+                      />
+                    ))}
+                  </div>
+                  <button
+                    onClick={() => handleRegisterPwVerify(regPwDigits)}
+                    disabled={isLoading || regPwDigits.some(d => !d)}
+                    className={btnPrimary} style={btnStyle}
+                  >
+                    {isLoading
+                      ? <span className="flex items-center justify-center gap-2"><Spinner /> Создаём аккаунт...</span>
+                      : 'Подтвердить и создать аккаунт 🐾'}
+                  </button>
+                  <div className="text-center">
+                    {countdown > 0 ? (
+                      <p className="text-sm text-gray-400">Отправить повторно через {countdown}с</p>
+                    ) : (
+                      <button type="button" disabled={isLoading}
+                        onClick={async () => { await requestCode(regEmail, 'register'); setCountdown(60); setRegPwDigits(['','','','','','']) }}
+                        className="text-sm font-semibold text-blue-500 hover:text-blue-700 transition">
+                        Отправить код повторно
+                      </button>
+                    )}
+                  </div>
+                  <button type="button"
+                    onClick={() => { setRegPwStep('form'); setRegPwDigits(['','','','','','']); setError(null) }}
+                    className="w-full text-sm text-gray-400 hover:text-gray-600 transition">
+                    ← Изменить данные
+                  </button>
+                </div>
+              )}
+
 
               {/* Регистрация по коду */}
               {method === 'code' && codeStep === 'email' && (

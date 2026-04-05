@@ -52,7 +52,7 @@ final class OtpService implements OtpServiceInterface
      * Проверяет код. Возвращает EmailCode при успехе.
      * Бросает ValidationException при ошибке.
      */
-    public function verify(string $email, string $code, string $purpose): EmailCode
+    public function verify(string $email, string $code, string $purpose): void
     {
         $this->assertValidPurpose($purpose);
 
@@ -78,8 +78,6 @@ final class OtpService implements OtpServiceInterface
 
         $emailCode->markUsed();
         $this->emailCodeRepository->update($emailCode);
-
-        return $emailCode;
     }
 
     private function assertValidPurpose(string $purpose): void

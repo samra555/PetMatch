@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Application\UseCase\Register;
 
+use App\Auth\Application\Service\OtpServiceInterface;
 use App\Auth\Domain\Service\PasswordHasherInterface;
 use App\Shared\Application\Bus\EventBusInterface;
 use App\Shared\Domain\Exception\ValidationException;
@@ -18,6 +19,7 @@ final class RegisterUseCase
     public function __construct(
         private readonly UserRepositoryInterface $userRepository,
         private readonly PasswordHasherInterface $passwordHasher,
+        private readonly OtpServiceInterface $otpService,
         private readonly EventBusInterface $eventBus,
     ) {}
 
@@ -26,8 +28,11 @@ final class RegisterUseCase
         $email = Email::fromString($request->email);
 
         if ($this->userRepository->findByEmail($email) !== null) {
-            throw new ValidationException(['email' => 'Email already in use']);
+            throw new ValidationException(['email' => 'Почта уже используется']);
         }
+
+        // Верифицируем OTP — пользователь подтвердил почту
+        $this->otpService->verify((string) $email, $request->code, 'register');
 
         $user = User::create(
             id:           Uuid::generate(),

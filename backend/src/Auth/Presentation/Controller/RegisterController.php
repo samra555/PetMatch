@@ -21,9 +21,10 @@ final class RegisterController
         $data = json_decode($request->getContent(), true) ?? [];
 
         $response = ($this->useCase)(new RegisterRequest(
-            email: $data['email'] ?? '',
+            email:    $data['email'] ?? '',
             password: $data['password'] ?? '',
-            name: $data['name'] ?? '',
+            name:     $data['name'] ?? '',
+            code:     $data['code'] ?? '',
         ));
 
         return ApiResponse::success($response->toArray(), 201);

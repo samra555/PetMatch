@@ -23,8 +23,19 @@ final class LoginUseCase
         $email = Email::fromString($request->email);
         $user  = $this->userRepository->findByEmail($email);
 
-        if ($user === null || $user->getPasswordHash() === null || !$this->passwordHasher->verify($request->password, $user->getPasswordHash())) {
-            throw new ValidationException(['credentials' => 'Invalid email or password']);
+        // 1. Пользователь не найден
+        if ($user === null) {
+            throw new ValidationException(['email' => 'Пользователь с таким email не найден']);
+        }
+
+        // 2. Пользователь зарегистрирован через OTP — у него нет пароля
+        if ($user->getPasswordHash() === null) {
+            throw new ValidationException(['password' => 'Этот аккаунт использует вход по коду из email']);
+        }
+
+        // 3. Пароль не совпадает
+        if (!$this->passwordHasher->verify($request->password, $user->getPasswordHash())) {
+            throw new ValidationException(['password' => 'Неверный пароль']);
         }
 
         $tokens = $this->tokenService->createTokenPair($user->getId());
@@ -36,4 +47,3 @@ final class LoginUseCase
         );
     }
 }
-
