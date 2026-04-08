@@ -6,7 +6,7 @@ namespace App\Tests\Functional\Matching;
 
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
-final class SwipeControllerTest extends TestCase
+final class SwipeControllerTest extends WebTestCase
 {
     public function testSwipeRequiresAuth(): void
     {

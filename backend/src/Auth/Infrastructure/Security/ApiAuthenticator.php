@@ -24,12 +24,18 @@ final class ApiAuthenticator extends AbstractAuthenticator
 
     public function supports(Request $request): ?bool
     {
-        return $request->headers->has('Authorization');
+        // Поддерживаем оба варианта: Bearer-заголовок (мобилка/старые клиенты) и httpOnly-кука (веб)
+        return $request->headers->has('Authorization')
+            || $request->cookies->has('access_token');
     }
 
     public function authenticate(Request $request): Passport
     {
-        $token = str_replace('Bearer ', '', $request->headers->get('Authorization', ''));
+        // Приоритет: заголовок Authorization → затем кука access_token
+        $authHeader = $request->headers->get('Authorization', '');
+        $token = $authHeader !== ''
+            ? str_replace('Bearer ', '', $authHeader)
+            : $request->cookies->get('access_token', '');
 
         try {
             $payload = $this->jwtManager->decode($token);

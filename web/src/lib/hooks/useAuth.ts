@@ -9,9 +9,9 @@ export function useAuth() {
   const login = async (email: string, password: string) => {
     setIsLoading(true)
     try {
-      const { data } = await api.post('/auth/login', { email, password })
-      localStorage.setItem('access_token', data.data.access_token)
-      localStorage.setItem('refresh_token', data.data.refresh_token)
+      // Бэк ставит httpOnly-куки (access_token, refresh_token, csrf_token)
+      await api.post('/auth/login', { email, password })
+      // Загружаем профиль — кука уже есть, запрос пройдёт
       const profile = await api.get('/users/me')
       setUser(profile.data.data)
     } finally {
@@ -29,7 +29,6 @@ export function useAuth() {
     }
   }
 
-  /** Запросить OTP-код на email */
   const requestCode = async (email: string, purpose: 'login' | 'register') => {
     setIsLoading(true)
     try {
@@ -40,7 +39,6 @@ export function useAuth() {
     }
   }
 
-  /** Подтвердить OTP-код и войти / зарегистрироваться */
   const verifyCode = async (
     email: string,
     code: string,
@@ -49,28 +47,32 @@ export function useAuth() {
   ) => {
     setIsLoading(true)
     try {
-      const { data } = await api.post('/auth/verify-code', {
+      // Бэк ставит httpOnly-куки
+      await api.post('/auth/verify-code', {
         email,
         code,
         purpose,
         ...(name ? { name } : {}),
       })
-      localStorage.setItem('access_token', data.data.access_token)
-      localStorage.setItem('refresh_token', data.data.refresh_token)
+      // Кука есть — загружаем профиль
       try {
         const profile = await api.get('/users/me')
         setUser(profile.data.data)
       } catch {
-        // профиль загрузится при следующем заходе
+        // профиль загрузится при следующем открытии
       }
     } finally {
       setIsLoading(false)
     }
   }
 
-  const logout = () => {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
+  const logout = async () => {
+    try {
+      // Бэк очищает httpOnly-куки через Set-Cookie с истёкшим временем
+      await api.post('/auth/logout', {})
+    } catch {
+      // best effort — даже если запрос упал, очищаем локальный стейт
+    }
     clearUser()
     window.location.href = '/login'
   }

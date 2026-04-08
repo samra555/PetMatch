@@ -4,14 +4,22 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Sidebar from '@/components/layout/Sidebar'
 import MobileNav from '@/components/layout/MobileNav'
+import api from '@/lib/api/generated'
+import { useAuthStore } from '@/lib/stores/authStore'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const { user, setUser } = useAuthStore()
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token')
-    if (!token) router.replace('/login')
-  }, [router])
+    // Если профиль не загружен (например, после перезагрузки страницы) — получаем его
+    // Если сессия истекла — interceptor попробует refresh, иначе редиректнет на /login
+    if (!user) {
+      api.get('/users/me')
+        .then(res => setUser(res.data.data))
+        .catch(() => router.replace('/login'))
+    }
+  }, [router, setUser, user])
 
   return (
     <div className="flex h-screen bg-gray-50">

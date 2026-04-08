@@ -6,6 +6,7 @@ namespace App\Auth\Presentation\Controller;
 
 use App\Auth\Application\UseCase\VerifyCode\VerifyCodeRequest;
 use App\Auth\Application\UseCase\VerifyCode\VerifyCodeUseCase;
+use App\Auth\Presentation\Http\CookieTokenHelper;
 use App\Shared\Presentation\ApiResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -20,14 +21,20 @@ final class VerifyCodeController
     {
         $data = json_decode($request->getContent(), true) ?? [];
 
-        $response = ($this->useCase)(new VerifyCodeRequest(
+        $verifyResponse = ($this->useCase)(new VerifyCodeRequest(
             email:   $data['email'] ?? '',
             code:    $data['code'] ?? '',
             purpose: $data['purpose'] ?? '',
             name:    $data['name'] ?? null,
         ));
 
-        return ApiResponse::success($response->toArray(), $data['purpose'] === 'register' ? 201 : 200);
+        $statusCode = ($data['purpose'] ?? '') === 'register' ? 201 : 200;
+
+        // Токены уходят в httpOnly-куки, не в тело ответа
+        $response = ApiResponse::success(['token_type' => 'Bearer'], $statusCode);
+        CookieTokenHelper::attachAuthCookies($response, $verifyResponse->toArray());
+
+        return $response;
     }
 }
 

@@ -6,7 +6,7 @@ namespace App\Tests\Functional\Chat;
 
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
-final class SendMessageControllerTest extends TestCase
+final class SendMessageControllerTest extends WebTestCase
 {
     public function testSendMessageRequiresAuth(): void
     {
