@@ -6,6 +6,8 @@ backend/var/coverage/
 backend/.env.local
 backend/.env.*.local
 backend/config/jwt/
+backend/.phpunit.result.cache
+.phpunit.result.cache
 
 # Web
 web/node_modules/
