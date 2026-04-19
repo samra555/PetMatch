@@ -11,13 +11,14 @@ use App\Shared\Presentation\ApiResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use App\Auth\Infrastructure\Security\SecurityUser;
 
 #[Route('/api/v1/pets/{id}', methods: ['DELETE'])]
 final class DeletePetController
 {
     public function __construct(private readonly DeletePetUseCase $useCase) {}
 
-    public function __invoke(string $id, #[CurrentUser] $user): JsonResponse
+    public function __invoke(string $id, #[CurrentUser] SecurityUser $user): JsonResponse
     {
         ($this->useCase)(new DeletePetRequest(
             petId:       Uuid::fromString($id),

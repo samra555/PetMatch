@@ -1,4 +1,6 @@
-.PHONY: up down build migrate test lint hooks setup jwt
+.PHONY: up down build migrate test test-unit test-functional coverage lint hooks setup jwt
+
+
 
 up:
 	docker compose -f docker/docker-compose.yml up -d
@@ -33,6 +35,20 @@ migrate:
 
 test:
 	docker compose -f docker/docker-compose.yml exec php vendor/bin/phpunit
+
+# Только юнит-тесты (быстро, без БД)
+test-unit:
+	docker compose -f docker/docker-compose.yml exec php vendor/bin/phpunit --testsuite Unit
+
+# Только функциональные тесты
+test-functional:
+	docker compose -f docker/docker-compose.yml exec php vendor/bin/phpunit --testsuite Functional
+
+# Запуск тестов + HTML-отчёт о покрытии → открой backend/var/coverage/index.html
+coverage:
+	docker compose -f docker/docker-compose.yml exec -e XDEBUG_MODE=coverage php vendor/bin/phpunit --coverage-html var/coverage --coverage-text
+	@echo ""
+	@echo "✓ Отчёт о покрытии: backend/var/coverage/index.html"
 
 lint:
 	docker compose -f docker/docker-compose.yml exec php vendor/bin/php-cs-fixer fix --dry-run

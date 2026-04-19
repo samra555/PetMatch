@@ -43,26 +43,117 @@ cd petmatch
 - **API (backend)** → http://localhost
 - **Web (Next.js)** → http://localhost:3001
 - **RabbitMQ UI** → http://localhost:15672 (guest / guest)
+- **Mailpit (email)** → http://localhost:8025 — все отправленные письма ловятся тут
+
+---
+
+## Аутентификация
+
+Поддерживаются **два способа** входа и регистрации:
+
+### 1. Email + Пароль (классический)
+- **Регистрация**: `POST /api/v1/auth/register` `{ name, email, password }`
+- **Вход**: `POST /api/v1/auth/login` `{ email, password }`
+
+### 2. Email + Код (passwordless)
+- **Шаг 1 — запрос кода**: `POST /api/v1/auth/request-code` `{ email, purpose: "login" | "register" }`
+  - Отправляет 6-значный код на email (TTL 10 мин, макс 3 запроса за 15 мин)
+- **Шаг 2 — подтверждение**: `POST /api/v1/auth/verify-code` `{ email, code, purpose, name? }`
+  - Для `register` обязательно поле `name`
+  - Возвращает JWT access/refresh токены
+
+> В dev-среде все письма перехватываются Mailpit: http://localhost:8025
 
 ---
 
 ## Команды
 
-> **Mac/Linux** используют `make <команда>`, **Windows** — `.\run.ps1 <команда>`
+> **Mac/Linux** → `make <команда>`  
+> **Windows** → `.\run.ps1 <команда>`  
+> Все команды одинаковые, только запускаются по-разному.
 
-| Команда | Описание |
-|---|---|
-| `setup` | 🚀 Первый запуск: сборка + зависимости + JWT + миграции |
-| `up` | Поднять все сервисы (Docker) |
-| `down` | Остановить сервисы |
-| `build` | Пересобрать образы |
-| `migrate` | Применить миграции |
-| `jwt` | Сгенерировать JWT-ключи заново |
-| `test` | Запустить PHPUnit |
-| `lint` | PHP-CS-Fixer + PHPStan |
-| `hooks` | Активировать git-хуки (после клона) |
+| Команда | Mac/Linux | Windows |
+|---|---|---|
+| Первый запуск | `make setup` | `.\run.ps1 setup` |
+| Поднять сервисы | `make up` | `.\run.ps1 up` |
+| Остановить сервисы | `make down` | `.\run.ps1 down` |
+| Пересобрать образы | `make build` | `.\run.ps1 build` |
+| Применить миграции | `make migrate` | `.\run.ps1 migrate` |
+| Сгенерировать JWT | `make jwt` | `.\run.ps1 jwt` |
+| Все тесты | `make test` | `.\run.ps1 test` |
+| Только unit-тесты | `make test-unit` | `.\run.ps1 test-unit` |
+| Только functional | `make test-functional` | `.\run.ps1 test-functional` |
+| Покрытие кода | `make coverage` | `.\run.ps1 coverage` |
+| Линтер | `make lint` | `.\run.ps1 lint` |
+| Git-хуки | `make hooks` | `.\run.ps1 hooks` |
 
 ---
+
+## Тестирование
+
+### Запуск тестов
+
+```bash
+# Mac / Linux
+make test-unit        # только unit-тесты (без БД, ~2 сек)
+make test             # все тесты
+make coverage         # тесты + HTML-отчёт → открой backend/var/coverage/index.html
+```
+
+```powershell
+# Windows (PowerShell)
+.\run.ps1 test-unit
+.\run.ps1 test
+.\run.ps1 coverage
+```
+
+> **Почему не работает `make` на Windows?**
+> `make` — Unix-утилита, на Windows её нет. Используй `.\run.ps1` — это полный аналог со всеми теми же командами.
+> Если хочешь именно `make` — установи через Chocolatey: `choco install make`
+
+### Структура тестов
+
+```
+backend/tests/
+├── Unit/
+│   ├── Auth/
+│   │   ├── Domain/Entity/EmailCodeTest.php        # Доменная сущность OTP-кода
+│   │   └── Application/
+│   │       ├── Service/OtpServiceTest.php          # Генерация и проверка OTP (rate-limit)
+│   │       └── UseCase/
+│   │           ├── LoginUseCaseTest.php            # Вход по email + пароль
+│   │           ├── RegisterUseCaseTest.php         # Регистрация по email + пароль
+│   │           ├── RequestCodeUseCaseTest.php      # Запрос OTP-кода на почту
+│   │           └── VerifyCodeUseCaseTest.php       # Подтверждение кода (вход / регистрация)
+│   ├── Matching/                                   # Тесты модуля матчинга
+│   ├── Pet/                                        # Тесты модуля питомцев
+│   └── Shared/                                     # Тесты shared-компонентов (UUID, Email, …)
+├── Integration/                                    # Интеграционные тесты (с БД)
+└── Functional/                                     # HTTP тесты (полный стек)
+    └── Auth/LoginControllerTest.php
+```
+
+### Покрытие аутентификации
+
+| Класс | Покрытие | Сценарии |
+|---|---|---|
+| `LoginUseCase` | 100% | Успех, нет пользователя, нет пароля, неверный пароль |
+| `RegisterUseCase` | 100% | Успех, email занят, хэширование пароля, публикаци�� события |
+| `RequestCodeUseCase` | 100% | Login/Register: успех и все ошибки |
+| `VerifyCodeUseCase` | 100% | Login и Register flows, все граничные случаи |
+| `OtpService` | 100% | Генерация, rate-limit, верный/неверный/просроченный код |
+| `EmailCode` (entity) | 100% | Все методы домена |
+
+### Как видеть покрытие в реальном времени
+
+```bash
+make coverage
+# → открой: backend/var/coverage/index.html
+```
+
+Зелёный = ≥ 80%, жёлтый = 50–80%, красный = < 50%.
+
+
 
 ## Рабочий процесс (Git Flow)
 

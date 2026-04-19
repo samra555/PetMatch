@@ -12,6 +12,11 @@ services:
     environment:
       APP_ENV: dev
       APP_DEBUG: "true"   # Symfony проверяет freshness кэша только при debug=true
+      PHP_IDE_CONFIG: "serverName=PetMatch"
+      MAILER_DSN: "smtp://mailpit:1025"
+      MAIL_FROM_ADDRESS: "noreply@petmatch.local"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Позволяет контейнеру достучаться до хоста (нужно для XDebug на Linux)
     # Фикс прав на var/ при старте (нужно для Windows-хоста)
     entrypoint: >
       sh -c "mkdir -p /var/www/html/var/cache /var/www/html/var/log &&
@@ -83,7 +88,7 @@ services:
       - "3001:3000"
     environment:
       NODE_ENV: development
-      NEXT_PUBLIC_API_URL: http://localhost
+      NEXT_PUBLIC_API_URL: http://localhost/api/v1
       # Нужно для Windows: Docker не передаёт файловые события, polling опрашивает сам
       WATCHPACK_POLLING: "true"
       CHOKIDAR_USEPOLLING: "true"
@@ -91,6 +96,13 @@ services:
     command: sh -c "npm ci && npm run dev"
     depends_on:
       - nginx
+
+  # Mailpit — перехват всех email в dev (UI на http://localhost:8025)
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"   # Web UI
+      - "1025:1025"   # SMTP
 
 volumes:
   postgres_data:

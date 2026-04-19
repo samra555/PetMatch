@@ -6,6 +6,7 @@ namespace App\Auth\Presentation\Controller;
 
 use App\Auth\Application\UseCase\Login\LoginRequest;
 use App\Auth\Application\UseCase\Login\LoginUseCase;
+use App\Auth\Presentation\Http\CookieTokenHelper;
 use App\Shared\Presentation\ApiResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -20,12 +21,16 @@ final class LoginController
     {
         $data = json_decode($request->getContent(), true) ?? [];
 
-        $response = ($this->useCase)(new LoginRequest(
+        $loginResponse = ($this->useCase)(new LoginRequest(
             email: $data['email'] ?? '',
             password: $data['password'] ?? '',
         ));
 
-        return ApiResponse::success($response->toArray());
+        // Токены уходят в httpOnly-куки, не в тело ответа
+        $response = ApiResponse::success(['token_type' => 'Bearer']);
+        CookieTokenHelper::attachAuthCookies($response, $loginResponse->toArray());
+
+        return $response;
     }
 }
 

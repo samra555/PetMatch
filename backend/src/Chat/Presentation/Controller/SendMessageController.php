@@ -12,13 +12,14 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use App\Auth\Infrastructure\Security\SecurityUser;
 
 #[Route('/api/v1/conversations/{id}/messages', methods: ['POST'])]
 final class SendMessageController
 {
     public function __construct(private readonly SendMessageUseCase $useCase) {}
 
-    public function __invoke(string $id, Request $request, #[CurrentUser] $user): JsonResponse
+    public function __invoke(string $id, Request $request, #[CurrentUser] SecurityUser $user): JsonResponse
     {
         $data = json_decode($request->getContent(), true) ?? [];
         $response = ($this->useCase)(new SendMessageRequest(

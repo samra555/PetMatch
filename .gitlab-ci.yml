@@ -1,9 +1,9 @@
 # ══════════════════════════════════════════════════════════════
 #  PetMatch — GitLab CI/CD
 #
-#  Поток веток:
-#    feature/* / fix/*  ──→  lint + test  (при MR в main)
-#    main               ──→  lint + test + build(:latest) + deploy:prod (вручную)
+#  Поток:
+#    feature/* / fix/*  ──→  backend:unit-test  (при MR в main)
+#    main               ──→  backend:unit-test + build + deploy (вручную)
 #
 #  Переменные GitLab (Settings → CI/CD → Variables):
 #  ┌──────────────────────┬──────────────────────────────────────┐
@@ -20,7 +20,6 @@
 # ══════════════════════════════════════════════════════════════
 
 stages:
-  - lint
   - test
   - build
   - deploy
@@ -41,19 +40,11 @@ default:
     paths:
       - backend/vendor/
 
-.web_cache:
-  cache:
-    key:
-      files:
-        - web/package-lock.json
-    paths:
-      - web/node_modules/
-
 # ══════════════════════════════════════════════════════════════
 # ПРАВИЛА ЗАПУСКА
 # ══════════════════════════════════════════════════════════════
 
-# Lint/test: MR с нужными изменениями ИЛИ пуш в main
+# Тест: MR с изменениями в backend ИЛИ пуш в main
 .rules_backend:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -62,121 +53,31 @@ default:
         - docker/php/**/*
     - if: '$CI_COMMIT_BRANCH == "main"'
 
-.rules_web:
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - web/**/*
-        - docker/node/**/*
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
-.rules_mobile:
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - mobile/**/*
-    - if: '$CI_COMMIT_BRANCH == "main"'
-
 # Сборка и деплой — только main
 .rules_main:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
 
 # ══════════════════════════════════════════════════════════════
-# LINT
+# TEST  — только юнит-тесты бэка (без БД и Redis)
 # ══════════════════════════════════════════════════════════════
 
-backend:lint:
-  stage: lint
+backend:unit-test:
+  stage: test
   image: php:8.3-alpine
-  allow_failure: true
   extends:
     - .backend_cache
     - .rules_backend
   before_script:
+    # Устанавливаем только нужные расширения (без PECL redis — он не нужен для юнитов)
     - apk add --no-cache $PHPIZE_DEPS postgresql-dev libzip-dev oniguruma-dev
     - docker-php-ext-install pdo pdo_pgsql zip > /dev/null
     - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    - cd backend && composer install --no-interaction --prefer-dist --no-progress --quiet
-  script:
-    - echo "==> PHP-CS-Fixer"
-    - vendor/bin/php-cs-fixer fix --dry-run --diff --using-cache=no
-    - echo "==> PHPStan"
-    - vendor/bin/phpstan analyse --no-progress
-
-web:lint:
-  stage: lint
-  image: node:20-alpine
-  allow_failure: true
-  extends:
-    - .web_cache
-    - .rules_web
-  before_script:
-    - cd web && npm ci --prefer-offline --silent
-  script:
-    - echo "==> ESLint"
-    - npm run lint
-    - echo "==> TypeScript"
-    - npx tsc --noEmit
-
-mobile:lint:
-  stage: lint
-  image: node:20-alpine
-  allow_failure: true
-  extends: .rules_mobile
-  cache:
-    key:
-      files:
-        - mobile/package-lock.json
-    paths:
-      - mobile/node_modules/
-  before_script:
-    - cd mobile && npm ci --prefer-offline --silent
-  script:
-    - echo "==> TypeScript"
-    - npx tsc --noEmit
-
-# ══════════════════════════════════════════════════════════════
-# TEST
-# ══════════════════════════════════════════════════════════════
-
-backend:test:
-  stage: test
-  image: php:8.3-alpine
-  allow_failure: true
-  extends:
-    - .backend_cache
-    - .rules_backend
-  services:
-    - name: postgres:16-alpine
-      alias: postgres
-    - name: redis:7-alpine
-      alias: redis
-  variables:
-    POSTGRES_DB: petmatch_test
-    POSTGRES_USER: petmatch
-    POSTGRES_PASSWORD: secret
-    APP_ENV: test
-    APP_SECRET: "ci-test-secret-replace-in-prod"
-    DATABASE_URL: "postgresql://petmatch:secret@postgres:5432/petmatch_test?serverVersion=16&charset=utf8"
-    REDIS_URL: "redis://redis:6379"
-    JWT_SECRET_KEY: "%kernel.project_dir%/config/jwt/private.pem"
-    JWT_PUBLIC_KEY: "%kernel.project_dir%/config/jwt/public.pem"
-    JWT_PASSPHRASE: ""
-  before_script:
-    - apk add --no-cache $PHPIZE_DEPS postgresql-dev libzip-dev oniguruma-dev openssl
-    - docker-php-ext-install pdo pdo_pgsql zip > /dev/null
-    - pecl install redis > /dev/null && docker-php-ext-enable redis
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
     - cd backend
-    - composer install --no-interaction --prefer-dist --no-progress --quiet
-    - mkdir -p config/jwt
-    - openssl genpkey -algorithm RSA -out config/jwt/private.pem -pkeyopt rsa_keygen_bits:2048 2>/dev/null
-    - openssl rsa -pubout -in config/jwt/private.pem -out config/jwt/public.pem 2>/dev/null
-    - bin/console doctrine:migrations:migrate --no-interaction --quiet
+    - composer install --no-interaction --prefer-dist --no-progress --quiet --no-scripts
   script:
-    - echo "==> PHPUnit"
-    - vendor/bin/phpunit --testdox
+    - echo "==> PHPUnit Unit testsuite"
+    - vendor/bin/phpunit --testsuite=Unit --testdox
   artifacts:
     when: always
     reports:

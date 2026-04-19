@@ -8,6 +8,13 @@ use App\Shared\Domain\Event\DomainEventInterface;
 use App\Shared\Domain\ValueObject\Uuid;
 use DateTimeImmutable;
 
+/**
+ * Событие: новый пользователь зарегистрировался (через OTP или пароль).
+ *
+ * TODO: добавить обработчики (#[AsMessageHandler]):
+ *   - Notification/Application/Listener/OnUserRegisteredWelcome.php  — приветственное письмо
+ *   - (опционально) Analytics/Listener/OnUserRegisteredTrack.php      — метрики регистраций
+ */
 final class UserRegisteredEvent implements DomainEventInterface
 {
     private readonly DateTimeImmutable $occurredAt;

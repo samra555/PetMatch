@@ -6,7 +6,7 @@ namespace App\Tests\Functional\Pet;
 
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
-final class CreatePetControllerTest extends TestCase
+final class CreatePetControllerTest extends WebTestCase
 {
     public function testCreatePetRequiresAuth(): void
     {

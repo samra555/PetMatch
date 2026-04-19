@@ -28,6 +28,9 @@ services:
     App\Auth\Domain\Repository\RefreshTokenRepositoryInterface:
         alias: App\Auth\Infrastructure\Repository\DbalRefreshTokenRepository
 
+    App\Auth\Domain\Repository\EmailCodeRepositoryInterface:
+        alias: App\Auth\Infrastructure\Repository\DbalEmailCodeRepository
+
     App\Pet\Domain\Repository\PetRepositoryInterface:
         alias: App\Pet\Infrastructure\Repository\DbalPetRepository
 
@@ -59,6 +62,15 @@ services:
     App\Auth\Domain\Service\PasswordHasherInterface:
         alias: App\Auth\Infrastructure\Security\BcryptPasswordHasher
 
+    App\Auth\Application\Service\TokenServiceInterface:
+        alias: App\Auth\Application\Service\TokenService
+
+    App\Auth\Application\Service\OtpServiceInterface:
+        alias: App\Auth\Application\Service\OtpService
+
+    App\Auth\Application\Port\AuthMailerInterface:
+        alias: App\Auth\Infrastructure\Mail\AuthMailer
+
     App\Shared\Infrastructure\Database\Hydrator\HydratorInterface:
         alias: App\Shared\Infrastructure\Database\Hydrator\ReflectionHydrator
 
@@ -74,4 +86,9 @@ services:
         arguments:
             $bucket: '%env(S3_BUCKET)%'
             $region: '%env(S3_REGION)%'
+
+    # Auth Mailer
+    App\Auth\Infrastructure\Mail\AuthMailer:
+        arguments:
+            $fromAddress: 'noreply@petmatch.local'
 
