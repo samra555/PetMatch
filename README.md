@@ -296,3 +296,31 @@ docker compose -f docker/docker-compose.deploy.yml up -d
 - `api-conventions.md` — соглашения по API
 - `deployment.md` — деплой
 - `adr/` — архитектурные решения (ADR)
+
+---
+
+
+```powershell
+.\run.ps1 hooks
+```
+
+
+## AI
+
+Стартовое сообщение:
+
+Следуй .github/copilot-instructions.md и AGENTS.md. Если область новая — сначала используй learn.
+Если нужно объяснить текущее поведение — сначала clarify. Если нужно спроектировать решение — сначала brainstorm. 
+Работай минимальными изменениями, используй существующие паттерны. 
+Если видишь более сильный или более безопасный вариант реализации, сначала предложи его, коротко объясни trade-offs и уточни, точно ли нужен исходный путь.
+После изменений прогоняй релевантные проверки и в конце перечисляй измененные файлы и результаты проверок. Отвечай по-русски.
+
+
+Для быстрого старта AI-агента используй файлы:
+
+- `AGENTS.md` — главный справочник по проекту
+- `.github/copilot-instructions.md` — краткие инструкции именно для Copilot
+- `.github/copilot/skills/` — playbook-файлы `learn`, `brainstorm`, `clarify`
+
+> Важно: команда `make hooks` / `.\run.ps1 hooks` подключает только реальные git hooks из `.githooks/`. Для Copilot основными файлами остаются `AGENTS.md`, `.github/copilot-instructions.md` и `.github/copilot/skills/`.
+
