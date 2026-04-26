@@ -32,6 +32,12 @@ docker/.env.*
 *.swp
 *.swo
 
+# AI / Copilot
+.github/copilot/cache/
+.github/copilot/.cache/
+.copilot/cache/
+.copilot/.cache/
+
 # OS
 .DS_Store
 Thumbs.db
